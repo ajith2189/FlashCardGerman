@@ -60,7 +60,7 @@ const service = (ai: ReturnType<typeof fakeAi>) =>
 
 beforeAll(async () => {
   await t.db.execute(
-    sql`truncate dictionary_entry, tatoeba_sentence, word_frequency, generation_cache cascade`,
+    sql`truncate dictionary_entry, tatoeba_sentence, word_frequency, generation_cache, provider_config cascade`,
   );
   await importKaikki(t.db, { edition: 'en', source: openLines(fx('kaikki-en.jsonl')) });
   await importTatoeba(t.db, {
