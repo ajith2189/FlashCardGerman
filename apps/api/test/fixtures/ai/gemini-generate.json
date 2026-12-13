@@ -1,0 +1,23 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"german\": \"das Brot\", \"english\": \"bread\", \"article\": \"das\"}"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 42,
+    "candidatesTokenCount": 18,
+    "thoughtsTokenCount": 5,
+    "totalTokenCount": 65
+  },
+  "modelVersion": "gemini-3.1-flash-lite-002"
+}

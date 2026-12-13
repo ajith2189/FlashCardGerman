@@ -1,0 +1,8 @@
+{
+  "models": [
+    {
+      "name": "llama3.1:latest",
+      "model": "llama3.1:latest"
+    }
+  ]
+}
