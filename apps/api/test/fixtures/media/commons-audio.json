@@ -1,0 +1,64 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "ns": 6,
+        "title": "File:De-Brot.ogg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/4/47/De-Brot.ogg",
+            "mime": "application/ogg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:De-Brot.ogg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-SA 3.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by-sa/3.0" },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:Kampy\" title=\"User:Kampy\">Kampy</a>"
+              }
+            }
+          }
+        ],
+        "videoinfo": [
+          {
+            "derivatives": [
+              {
+                "src": "//upload.wikimedia.org/wikipedia/commons/transcoded/4/47/De-Brot.ogg/De-Brot.ogg.mp3",
+                "type": "audio/mpeg",
+                "transcodekey": "mp3"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ns": 6,
+        "title": "File:De-at-Brot.ogg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/De-at-Brot.ogg",
+            "mime": "application/ogg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:De-at-Brot.ogg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-NC 4.0" },
+              "Artist": { "value": "<b>Speaker &amp; Co</b>" }
+            }
+          }
+        ]
+      },
+      {
+        "ns": 6,
+        "title": "File:De-ch-Brot.ogg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/De-ch-Brot.ogg",
+            "mime": "application/ogg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:De-ch-Brot.ogg",
+            "extmetadata": { "Artist": { "value": "Nobody" } }
+          }
+        ]
+      },
+      { "ns": 6, "title": "File:De-Brotzeit.ogg", "missing": true }
+    ]
+  }
+}

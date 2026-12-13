@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": 501,
+      "word": "Brot",
+      "username": "speaker1",
+      "pathmp3": "https://audio12.forvo.com/mp3/501.mp3"
+    },
+    {
+      "id": 502,
+      "word": "Brote",
+      "username": "speaker2",
+      "pathmp3": "https://audio12.forvo.com/mp3/502.mp3"
+    }
+  ]
+}
