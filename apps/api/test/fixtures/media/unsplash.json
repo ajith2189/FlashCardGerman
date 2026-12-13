@@ -1,0 +1,32 @@
+{
+  "total": 2,
+  "results": [
+    {
+      "id": "abcDEF123",
+      "alt_description": "sliced bread on a board",
+      "width": 4000,
+      "height": 3000,
+      "urls": {
+        "small": "https://images.unsplash.com/photo-1?w=400",
+        "regular": "https://images.unsplash.com/photo-1?w=1080"
+      },
+      "links": {
+        "html": "https://unsplash.com/photos/abcDEF123",
+        "download_location": "https://api.unsplash.com/photos/abcDEF123/download?ixid=xyz"
+      },
+      "user": { "name": "Annie Spratt", "links": { "html": "https://unsplash.com/@anniespratt" } }
+    },
+    {
+      "id": "noauthor",
+      "urls": {
+        "small": "https://images.unsplash.com/p2?w=400",
+        "regular": "https://images.unsplash.com/p2?w=1080"
+      },
+      "links": {
+        "html": "https://unsplash.com/photos/noauthor",
+        "download_location": "https://api.unsplash.com/photos/noauthor/download"
+      },
+      "user": {}
+    }
+  ]
+}

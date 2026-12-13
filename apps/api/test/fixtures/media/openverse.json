@@ -1,0 +1,38 @@
+{
+  "result_count": 3,
+  "results": [
+    {
+      "id": "0aa1b2c3-0000-4000-8000-000000000001",
+      "title": "French bread",
+      "url": "https://live.staticflickr.com/1/bread.jpg",
+      "thumbnail": "https://api.openverse.org/v1/images/0aa1b2c3-0000-4000-8000-000000000001/thumb/",
+      "creator": "Nikchick",
+      "creator_url": "https://www.flickr.com/photos/nikchick",
+      "license": "by-sa",
+      "license_version": "2.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "attribution": "\"French bread\" by Nikchick is licensed under CC BY-SA 2.0.",
+      "foreign_landing_url": "https://www.flickr.com/photos/nikchick/1",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "id": "0aa1b2c3-0000-4000-8000-000000000002",
+      "title": "No creator",
+      "url": "https://live.staticflickr.com/2/x.jpg",
+      "creator": null,
+      "license": "by",
+      "license_version": "4.0",
+      "foreign_landing_url": "https://www.flickr.com/photos/x/2"
+    },
+    {
+      "id": "0aa1b2c3-0000-4000-8000-000000000003",
+      "title": "Non-commercial",
+      "url": "https://live.staticflickr.com/3/y.jpg",
+      "creator": "Eve",
+      "license": "by-nc",
+      "license_version": "2.0",
+      "foreign_landing_url": "https://www.flickr.com/photos/y/3"
+    }
+  ]
+}

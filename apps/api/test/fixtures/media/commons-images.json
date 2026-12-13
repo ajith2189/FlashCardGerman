@@ -1,0 +1,87 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "title": "File:Brot gut.jpg",
+        "index": 2,
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/1/11/Brot_gut.jpg",
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Brot_gut.jpg/500px-Brot_gut.jpg",
+            "width": 3000,
+            "height": 2000,
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Brot_gut.jpg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-SA 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by-sa/4.0" },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:Anna\">Anna Beispiel</a>"
+              },
+              "ImageDescription": { "value": "<p>A loaf of <b>bread</b></p>" }
+            }
+          }
+        ]
+      },
+      {
+        "title": "File:Brot erstes.png",
+        "index": 1,
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/2/22/Brot_erstes.png",
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Brot_erstes.png/500px-Brot_erstes.png",
+            "mime": "image/png",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Brot_erstes.png",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC0" },
+              "Artist": { "value": "Bert" }
+            }
+          }
+        ]
+      },
+      {
+        "title": "File:No author.jpg",
+        "index": 3,
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/3/33/No_author.jpg",
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:No_author.jpg",
+            "extmetadata": { "LicenseShortName": { "value": "CC BY 4.0" } }
+          }
+        ]
+      },
+      {
+        "title": "File:Unknown licence.jpg",
+        "index": 4,
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/4/44/Unknown_licence.jpg",
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Unknown_licence.jpg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "Fair use" },
+              "Artist": { "value": "Carl" }
+            }
+          }
+        ]
+      },
+      {
+        "title": "File:NC image.jpg",
+        "index": 5,
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/NC_image.jpg",
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:NC_image.jpg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-NC 2.0" },
+              "Artist": { "value": "Dora" }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
