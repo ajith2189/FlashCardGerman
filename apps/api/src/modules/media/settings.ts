@@ -10,8 +10,10 @@ import type { AppContext } from '../../context.js';
  *  - FFMPEG_PATH          ffmpeg binary (default "ffmpeg" from PATH)
  */
 export function setting(ctx: Pick<AppContext, 'config'>, key: string): string | undefined {
+  // The live environment wins (same source as config in production; lets tests flip keys at runtime).
   const fromConfig = (ctx.config as unknown as Record<string, unknown>)[key];
-  const v = typeof fromConfig === 'string' ? fromConfig : process.env[key];
+  const v =
+    key in process.env ? process.env[key] : typeof fromConfig === 'string' ? fromConfig : undefined;
   return v && v.trim() ? v.trim() : undefined;
 }
 

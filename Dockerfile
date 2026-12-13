@@ -30,6 +30,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production PORT=3000 RUN_MIGRATIONS=true
 WORKDIR /app
+# ffmpeg converts Ogg/WebM pronunciation audio to MP3 (iPadOS Safari compatibility).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /out/api ./
 RUN mkdir -p /app/data/media && chown -R node:node /app/data
 USER node

@@ -24,6 +24,13 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   OUTBOUND_CONTACT: z.string().default(''),
   /** Directory holding downloaded lexicon files (kaikki, Tatoeba, frequency lists) for admin imports. */
+  /** Where attached audio is stored (MP3 only). */
+  MEDIA_DIR: z.string().default('./data/media'),
+  /** Optional provider keys: the matching provider is simply off when empty. */
+  UNSPLASH_ACCESS_KEY: z.string().default(''),
+  FORVO_API_KEY: z.string().default(''),
+  /** ffmpeg binary used to convert Ogg/WebM audio to MP3 (iPadOS compatibility). */
+  FFMPEG_PATH: z.string().default('ffmpeg'),
   LEXICON_DATA_DIR: z.string().default('./data/lexicon'),
 });
 
