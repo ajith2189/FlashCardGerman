@@ -19,7 +19,7 @@ describe('scheduler', () => {
   it('is deterministic and does not mutate its input', async () => {
     const s = await getScheduler();
     const m = newMemory(t0);
-    const copy = structuredClone(m);
+    const copy = JSON.parse(JSON.stringify(m)) as typeof m;
     const a = s.review(m, 'good', t0);
     const b = s.review(m, 'good', t0);
     expect(a).toEqual(b);

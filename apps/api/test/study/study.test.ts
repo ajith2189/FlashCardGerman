@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+import { defaultUserSettings, type UserSettings } from '@gvs/shared';
 import { card, deck, note, reviewLog, userSettings } from '../../src/db/schema.js';
 import { createTestContext } from '../helpers.js';
 
@@ -59,11 +60,13 @@ const undo = (agent: Agent, target: string, id = randomUUID()) =>
     at: new Date().toISOString(),
   });
 
-const setSettings = (userId: string, settings: Record<string, unknown>) =>
-  ctx.db
+const setSettings = (userId: string, patch: Partial<UserSettings>) => {
+  const settings = { ...defaultUserSettings, ...patch };
+  return ctx.db
     .insert(userSettings)
     .values({ userId, settings })
     .onConflictDoUpdate({ target: userSettings.userId, set: { settings } });
+};
 
 describe('GET /api/study/queue', () => {
   it('returns new cards with the note content and a four-way preview', async () => {
