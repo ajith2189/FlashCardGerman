@@ -2,7 +2,7 @@
 
 Each ADR records its context, the decision, the alternatives and the consequences. Evidence and source links are in [`RESEARCH.md`](RESEARCH.md). Status values: _Proposed_ (awaiting owner approval), _Accepted_, _Superseded_.
 
-All ADRs below are **Proposed — Phase 0, 2026-12-13**.
+All ADRs below were proposed in Phase 0 and **accepted by the owner on 2026-12-13**.
 
 ---
 

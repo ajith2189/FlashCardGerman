@@ -1,0 +1,80 @@
+# Deployment
+
+> **Status:** Phase 1 draft. The Compose stack below has been verified locally (HTTPS via Caddy, API healthy, migrations on start, admin seed, login). The Raspberry Pi, Tailscale and cloud guides are tested end to end in Phase 10. Background and sources: [`RESEARCH.md` → Deployment](RESEARCH.md#deployment-hosting-and-ci) and ADR-015.
+
+## Images
+
+CI publishes multi-arch images (linux/amd64 and linux/arm64) on every push to `main`:
+
+- `ghcr.io/ajith2189/flashcardgerman/api:latest` (also `:sha-<commit>`)
+- `ghcr.io/ajith2189/flashcardgerman/web:latest`. This is Caddy with the built SPA.
+
+## The stack (`compose.yaml`)
+
+| Service    | Image                                      | Purpose                                                                   |
+| ---------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| `web`      | Caddy 2.11 + SPA                           | Automatic HTTPS, serves the app, proxies `/api` to `api:3000`             |
+| `api`      | `node:26-trixie-slim`                      | Express API; runs DB migrations on start; non-root                        |
+| `postgres` | `postgres:18`                              | Data in the `pgdata` volume at `/var/lib/postgresql`                      |
+| `backup`   | `prodrigestivill/postgres-backup-local:18` | Daily `pg_dump` into `./backups`, keeping 7 daily, 4 weekly and 6 monthly |
+
+## Run it on any Docker host
+
+```bash
+git clone https://github.com/ajith2189/FlashCardGerman.git && cd FlashCardGerman
+cp .env.example .env
+# Required in .env:
+#   SITE_ADDRESS        the public host name, e.g. vocab.example.org or pi.your-tailnet.ts.net
+#   POSTGRES_PASSWORD   a long random value
+#   BETTER_AUTH_SECRET  openssl rand -base64 36
+#   ENCRYPTION_KEY      openssl rand -base64 32   (keep it safe: it decrypts stored provider API keys)
+docker compose pull            # or: docker compose up -d --build   (build locally)
+docker compose up -d
+docker compose exec -e ADMIN_EMAIL=you@example.com -e ADMIN_NAME="You" \
+  -e ADMIN_PASSWORD='a long passphrase' api node dist/cli/seed-admin.js
+```
+
+Open `https://SITE_ADDRESS`, sign in, and create invites under **Settings → Invites**.
+
+**HTTPS:** Caddy obtains certificates automatically when `SITE_ADDRESS` is a public DNS name pointing at the host, with ports 80/443 reachable. With `SITE_ADDRESS=localhost` it uses its own local CA. That is fine for testing, but an iPad will not trust it, and iOS needs a trusted certificate to install the PWA.
+
+## Backups and restore
+
+Backups are written daily to `./backups/{daily,weekly,monthly}/` as `.sql.gz` files. Also copy them off the device, for example with `rclone` or `rsync` to another machine.
+
+Restore into the running stack:
+
+```bash
+docker compose stop api
+docker compose exec -T postgres psql -U gvs -d postgres -c "DROP DATABASE IF EXISTS gvs WITH (FORCE);" -c "CREATE DATABASE gvs;"
+gunzip -c backups/daily/gvs-YYYYMMDD.sql.gz | docker compose exec -T postgres psql -U gvs -d gvs
+docker compose start api
+```
+
+A monthly restore test into a scratch database is recommended. A scripted, tested restore procedure comes in Phase 8.
+
+## Updating
+
+```bash
+git pull && docker compose pull && docker compose up -d   # migrations run automatically on API start
+```
+
+## Raspberry Pi 4/5 at home (outline; tested in Phase 10)
+
+1. **Hardware:** a Pi 5 (8 GB) is recommended; a Pi 4 (4 GB+) works. Boot from an SSD (NVMe HAT or USB 3), not an SD card, because Postgres writes constantly.
+2. **OS and Docker:** install 64-bit Raspberry Pi OS Lite (Trixie), then Docker Engine and the Compose plugin from Docker's Debian repository.
+3. **Rename the Pi first:** Tailscale certificates publish the machine name in public certificate-transparency logs.
+4. **Remote access (recommended): Tailscale.** It is free for up to 6 users.
+   - Install Tailscale on the Pi, enable MagicDNS and HTTPS certificates, and set `SITE_ADDRESS=<pi-name>.<tailnet>.ts.net`.
+   - Friends install the Tailscale app, and you share the Pi with them.
+   - No ports are opened on your router.
+5. **Alternative: Cloudflare Tunnel + Access.** Friends don't need to install anything, but you need your own domain on Cloudflare.
+
+## Low-cost cloud (outline; tested in Phase 10)
+
+- **Same stack on a free VM:** Oracle Cloud Always Free Ampere (arm64; currently 2 OCPU / 12 GB). Run exactly the Compose stack above. Idle VMs can be reclaimed, so keep backups off-site.
+- **Managed alternative:** Koyeb free instance (Frankfurt) for the API + Neon free Postgres. This needs small changes (no Caddy, static hosting for the SPA) and is documented in Phase 10.
+
+## Development in Codespaces
+
+The `.devcontainer/` config starts Node 26, pnpm 12 and Postgres 18. It creates `.env` with random secrets, installs Playwright (Chromium + WebKit) and runs migrations. See the README for the remaining steps. Codespaces Free gives 120 core-hours per month (about 60 hours on a 2-core machine). Stop the Codespace when you aren't using it.

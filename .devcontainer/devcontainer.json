@@ -1,0 +1,39 @@
+{
+  // GitHub Codespaces / VS Code dev container: Node 26 LTS + pnpm 12, Postgres 18 alongside.
+  "name": "German Vocabulary Studio",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "26", "pnpmVersion": "12.16.1" },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [5173, 3000],
+  "portsAttributes": {
+    "5173": { "label": "Web (Vite)", "onAutoForward": "openBrowser" },
+    "3000": { "label": "API", "onAutoForward": "silent" },
+    "5432": { "label": "Postgres", "onAutoForward": "ignore" }
+  },
+  "containerEnv": {
+    "DATABASE_URL": "postgres://gvs:gvs@postgres:5432/gvs",
+    "TEST_DATABASE_URL": "postgres://gvs:gvs@postgres:5432/gvs_test",
+    "E2E_DATABASE_URL": "postgres://gvs:gvs@postgres:5432/gvs_e2e"
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ms-playwright.playwright"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "typescript.tsdk": "node_modules/typescript/lib"
+      }
+    }
+  }
+}

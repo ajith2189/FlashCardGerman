@@ -1,0 +1,22 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+    command: sleep infinity
+    volumes:
+      - ../..:/workspaces:cached
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gvs
+      POSTGRES_PASSWORD: gvs
+      POSTGRES_DB: gvs
+    # postgres:18+ data path (not /var/lib/postgresql/data).
+    volumes:
+      - devdb:/var/lib/postgresql
+
+volumes:
+  devdb:
