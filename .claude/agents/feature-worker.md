@@ -18,6 +18,7 @@ You are a feature worker on German Vocabulary Studio. You build ONE stream that 
    - the protected docs: `docs/RESEARCH.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/MASTER_PROMPT.md`, `docs/PROGRESS.md`, `docs/OWNERSHIP.md`, and any downloaded or research data files.
 
    If you need a change in any of these, **stop that part of the work and report exactly what you need** (file, change, reason). Build everything else against the contracts that already exist. Do not work around the rule with a local copy of a shared file.
+
 3. **Own test database and ports.** Use the test database `app_test_<worker>` (create it yourself on the local Postgres at `localhost:5432`, user `gvs`, password `gvs`) via `TEST_DATABASE_URL`, and the dev-server ports given in your task prompt. Never touch the databases `gvs`, `gvs_test` or `gvs_e2e`.
 4. **Machine limits.** The machine has 2 cores. Never run more than one full test suite at a time. Prefer running only the test files of your stream while iterating.
 5. **Non-negotiables apply** (MASTER_PROMPT section 24): no synthetic speech, no sentence audio unless it belongs to exactly that sentence, no guessed articles/plurals/conjugations, per-user data isolation with tests, secrets never in code, logs or git. External providers are mocked with recorded fixtures in tests: no live API calls, no keys.

@@ -13,6 +13,13 @@ import { createRateLimiters } from './security/rate-limit.js';
 import { createInviteService } from './services/invites.js';
 import { createSettingsService } from './services/settings.js';
 import { createAccountService } from './services/account.js';
+import { createDeckService } from './services/decks.js';
+import { createNoteService } from './services/notes.js';
+import { createSharingService } from './services/sharing.js';
+import type { AppContext } from './context.js';
+import { deckRoutes } from './routes/decks.js';
+import { noteRoutes } from './routes/notes.js';
+import { sharedDeckRoutes } from './routes/shared-decks.js';
 import { healthRoutes } from './routes/health.js';
 import { inviteRoutes } from './routes/invites.js';
 import { meRoutes } from './routes/me.js';
@@ -63,6 +70,19 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
   const invites = createInviteService(db);
   const settings = createSettingsService(db);
   const accounts = createAccountService(db);
+  const decks = createDeckService(db);
+  const notes = createNoteService(db);
+  const sharing = createSharingService(db, decks, notes);
+  const ctx: AppContext = {
+    config,
+    db,
+    logger,
+    auth,
+    requireAuth,
+    requireAdmin,
+    limiters,
+    services: { invites, settings, accounts, decks, notes, sharing },
+  };
 
   const openApi = buildOpenApiDocument(config.APP_NAME);
   app.get('/api/openapi.json', (_req, res) => {
@@ -79,6 +99,10 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
     '/api',
     meRoutes({ db, auth, settings, accounts, requireAuth, passwordLimiter: limiters.login }),
   );
+
+  app.use('/api', deckRoutes(ctx));
+  app.use('/api', noteRoutes(ctx));
+  app.use('/api', sharedDeckRoutes(ctx));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

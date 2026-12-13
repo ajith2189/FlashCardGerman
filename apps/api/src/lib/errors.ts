@@ -10,6 +10,8 @@ export class HttpError extends Error {
     public readonly title: string,
     public readonly detail?: string,
     public readonly type = 'about:blank',
+    /** Extra problem members, e.g. the current resource on a 409. */
+    public readonly extensions?: Record<string, unknown>,
   ) {
     super(detail ?? title);
   }
@@ -37,7 +39,13 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
         errors: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       };
     } else if (err instanceof HttpError) {
-      problem = { type: err.type, title: err.title, status: err.status, detail: err.detail };
+      problem = {
+        ...err.extensions,
+        type: err.type,
+        title: err.title,
+        status: err.status,
+        detail: err.detail,
+      };
     } else if (isBodyParserError(err)) {
       problem = {
         type: 'about:blank',
