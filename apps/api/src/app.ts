@@ -1,0 +1,83 @@
+import express from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { toNodeHandler } from 'better-auth/node';
+import type { Config } from './config.js';
+import type { Db } from './db/client.js';
+import type { Logger } from './lib/logger.js';
+import { createAuth } from './auth/auth.js';
+import { createAuthGuards } from './auth/middleware.js';
+import { errorHandler, notFound, notFoundHandler } from './lib/errors.js';
+import { csrfProtection, requireJson } from './security/csrf.js';
+import { createRateLimiters } from './security/rate-limit.js';
+import { createInviteService } from './services/invites.js';
+import { createSettingsService } from './services/settings.js';
+import { createAccountService } from './services/account.js';
+import { healthRoutes } from './routes/health.js';
+import { inviteRoutes } from './routes/invites.js';
+import { meRoutes } from './routes/me.js';
+import { buildOpenApiDocument } from './routes/openapi.js';
+
+export function createApp({ config, db, logger }: { config: Config; db: Db; logger: Logger }) {
+  const app = express();
+  const auth = createAuth(db, config);
+  const { requireAuth, requireAdmin } = createAuthGuards(auth);
+  const limiters = createRateLimiters(config);
+
+  app.disable('x-powered-by');
+  if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      },
+      strictTransportSecurity: config.NODE_ENV === 'production',
+    }),
+  );
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
+    }),
+  );
+  app.use('/api', limiters.general);
+  // API responses carry user data: never cache them in shared caches.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api', csrfProtection(config.APP_ORIGIN));
+
+  // Better Auth handles its own body parsing, so it is mounted before express.json().
+  // Public sign-up is closed: registration goes through /api/invites/redeem (ADR-003).
+  app.post('/api/auth/sign-up/email', (_req, _res, next) => next(notFound('Endpoint')));
+  app.use('/api/auth/sign-in', limiters.login);
+  app.all('/api/auth/*splat', toNodeHandler(auth));
+
+  app.use('/api', requireJson);
+  app.use(express.json({ limit: '1mb' }));
+
+  const invites = createInviteService(db);
+  const settings = createSettingsService(db);
+  const accounts = createAccountService(db);
+
+  const openApi = buildOpenApiDocument(config.APP_NAME);
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(openApi);
+  });
+
+  app.use('/api', healthRoutes(db));
+  app.use(
+    '/api',
+    inviteRoutes({ db, auth, invites, requireAuth, requireAdmin, limiter: limiters.invites }),
+  );
+  app.use(
+    '/api',
+    meRoutes({ db, auth, settings, accounts, requireAuth, passwordLimiter: limiters.login }),
+  );
+
+  app.use(notFoundHandler);
+  app.use(errorHandler(logger));
+  return { app, auth };
+}
