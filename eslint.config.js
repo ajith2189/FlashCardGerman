@@ -38,6 +38,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       'apps/api/drizzle/**',
+      '.claude/worktrees/**',
       'playwright-report/**',
       'test-results/**',
       '**/*.d.ts',

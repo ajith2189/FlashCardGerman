@@ -23,6 +23,8 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   OUTBOUND_CONTACT: z.string().default(''),
+  /** Directory holding downloaded lexicon files (kaikki, Tatoeba, frequency lists) for admin imports. */
+  LEXICON_DATA_DIR: z.string().default('./data/lexicon'),
 });
 
 export type Config = z.infer<typeof envSchema>;

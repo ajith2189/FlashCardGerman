@@ -41,6 +41,7 @@ services:
       TRUST_PROXY: '1'
       RUN_MIGRATIONS: 'true'
       OUTBOUND_CONTACT: ${OUTBOUND_CONTACT:-}
+      LEXICON_DATA_DIR: /app/data/lexicon
     volumes:
       - media:/app/data/media
     depends_on:

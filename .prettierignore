@@ -4,3 +4,4 @@ coverage
 apps/api/drizzle
 docs/RESEARCH.md
 docs/MASTER_PROMPT.md
+.claude/worktrees
