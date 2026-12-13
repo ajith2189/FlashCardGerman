@@ -84,13 +84,11 @@ describe('notes and cards', () => {
     const plain = await makeDeck(agent, 'Plain');
     const rev = await makeDeck(agent, 'Reverse', { reverseEnabled: true });
 
-    const a = await agent
-      .post('/api/notes')
-      .send(
-        noun(plain.id, {
-          examples: [{ german: 'Ich kaufe ein Brot.', english: 'I am buying a loaf of bread.' }],
-        }),
-      );
+    const a = await agent.post('/api/notes').send(
+      noun(plain.id, {
+        examples: [{ german: 'Ich kaufe ein Brot.', english: 'I am buying a loaf of bread.' }],
+      }),
+    );
     expect(a.status).toBe(201);
     expect(a.body.cards.map((c: { direction: string }) => c.direction)).toEqual(['en_to_de']);
     expect(a.body.cards[0]).toMatchObject({ state: 'new', suspended: false });
@@ -121,25 +119,21 @@ describe('notes and cards', () => {
     expect(noArticle.status).toBe(400);
     expect(noArticle.body.errors[0].path).toBe('article');
     for (const form of [{ article: 'das' }, { plural: 'x' }, { infinitive: 'x' }]) {
-      const res = await agent
-        .post('/api/notes')
-        .send({
-          deckId: d.id,
-          german: 'Ich habe Hunger.',
-          english: 'I am hungry.',
-          wordType: 'sentence',
-          ...form,
-        });
-      expect(res.status).toBe(400);
-    }
-    const ok = await agent
-      .post('/api/notes')
-      .send({
+      const res = await agent.post('/api/notes').send({
         deckId: d.id,
         german: 'Ich habe Hunger.',
         english: 'I am hungry.',
         wordType: 'sentence',
+        ...form,
       });
+      expect(res.status).toBe(400);
+    }
+    const ok = await agent.post('/api/notes').send({
+      deckId: d.id,
+      german: 'Ich habe Hunger.',
+      english: 'I am hungry.',
+      wordType: 'sentence',
+    });
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({
       inputType: 'sentence',
@@ -179,28 +173,24 @@ describe('notes and cards', () => {
       .send(
         noun(d.id, { tags: ['food', 'a1'], cefrLevel: 'A1', category: 'Restaurants and food' }),
       );
-    await agent
-      .post('/api/notes')
-      .send({
-        deckId: d.id,
-        german: 'gehen',
-        english: 'to go',
-        wordType: 'verb',
-        infinitive: 'gehen',
-        tags: ['verbs'],
-        cefrLevel: 'A1',
-      });
-    await agent
-      .post('/api/notes')
-      .send({
-        deckId: other.id,
-        german: 'Straße',
-        english: 'street',
-        wordType: 'noun',
-        article: 'die',
-        plural: 'Straßen',
-        cefrLevel: 'A2',
-      });
+    await agent.post('/api/notes').send({
+      deckId: d.id,
+      german: 'gehen',
+      english: 'to go',
+      wordType: 'verb',
+      infinitive: 'gehen',
+      tags: ['verbs'],
+      cefrLevel: 'A1',
+    });
+    await agent.post('/api/notes').send({
+      deckId: other.id,
+      german: 'Straße',
+      english: 'street',
+      wordType: 'noun',
+      article: 'die',
+      plural: 'Straßen',
+      cefrLevel: 'A2',
+    });
 
     const total = (q: string) => agent.get(`/api/notes?${q}`).then((r) => r.body.total as number);
     expect(await total('')).toBe(3);
@@ -303,15 +293,13 @@ describe('notes and cards', () => {
     }
     expect((await agent.get('/api/notes/duplicates?lemma=Milch')).body.duplicates).toHaveLength(0);
     // the infinitive is the lemma of verbs: a conjugated entry matches by infinitive
-    await agent
-      .post('/api/notes')
-      .send({
-        deckId: d.id,
-        german: 'ging',
-        english: 'went',
-        wordType: 'verb',
-        infinitive: 'gehen',
-      });
+    await agent.post('/api/notes').send({
+      deckId: d.id,
+      german: 'ging',
+      english: 'went',
+      wordType: 'verb',
+      infinitive: 'gehen',
+    });
     expect((await agent.get('/api/notes/duplicates?lemma=gehen')).body.duplicates).toHaveLength(1);
   });
 

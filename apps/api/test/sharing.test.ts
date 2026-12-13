@@ -23,15 +23,13 @@ async function deckWithNotes(agent: Agent, name = 'Shared deck') {
     })
   ).body;
   const b = (
-    await agent
-      .post('/api/notes')
-      .send({
-        deckId: d.id,
-        german: 'gehen',
-        english: 'to go',
-        wordType: 'verb',
-        infinitive: 'gehen',
-      })
+    await agent.post('/api/notes').send({
+      deckId: d.id,
+      german: 'gehen',
+      english: 'to go',
+      wordType: 'verb',
+      infinitive: 'gehen',
+    })
   ).body;
   return { deck: d, notes: [a, b] };
 }
@@ -272,15 +270,13 @@ describe('cross-user isolation of decks, notes and cards', () => {
 
     // bulk actions: a foreign id fails the whole request and changes nothing
     const mixed = (
-      await bob.agent
-        .post('/api/notes')
-        .send({
-          deckId: bobDeck.id,
-          german: 'Käse',
-          english: 'cheese',
-          wordType: 'noun',
-          article: 'der',
-        })
+      await bob.agent.post('/api/notes').send({
+        deckId: bobDeck.id,
+        german: 'Käse',
+        english: 'cheese',
+        wordType: 'noun',
+        article: 'der',
+      })
     ).body;
     for (const action of [
       { action: 'delete', noteIds: [mixed.id, notes[0].id] },

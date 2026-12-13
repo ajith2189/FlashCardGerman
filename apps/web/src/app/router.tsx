@@ -8,6 +8,9 @@ import { SettingsPage } from '@/features/settings/settings-page';
 import { PreferencesSettings } from '@/features/settings/preferences';
 import { AccountSettings } from '@/features/settings/account';
 import { InvitesPage } from '@/features/admin/invites-page';
+import { DecksPage } from '@/features/decks/decks-page';
+import { DeckPage } from '@/features/decks/deck-page';
+import { AcceptShareLinkPage, SharedDeckPage } from '@/features/decks/shared-pages';
 import { ComingSoon } from '@/features/placeholder/coming-soon';
 
 export const router = createBrowserRouter([
@@ -35,7 +38,10 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'decks', element: <ComingSoon title="Decks" phase="Phase 2" /> },
+      { path: 'decks', element: <DecksPage /> },
+      { path: 'decks/:id', element: <DeckPage /> },
+      { path: 'shared/:id', element: <SharedDeckPage /> },
+      { path: 'share/:token', element: <AcceptShareLinkPage /> },
       { path: 'study', element: <ComingSoon title="Study" phase="Phase 3" /> },
       { path: 'add', element: <ComingSoon title="Add vocabulary" phase="Phase 2 and 4" /> },
       { path: 'stats', element: <ComingSoon title="Statistics" phase="Phase 7" /> },
