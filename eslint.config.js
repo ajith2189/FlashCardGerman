@@ -11,13 +11,23 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const noSyntheticSpeech = {
   'no-restricted-globals': [
     'error',
-    { name: 'speechSynthesis', message: 'Synthetic speech is forbidden. Use verified human recordings only.' },
-    { name: 'SpeechSynthesisUtterance', message: 'Synthetic speech is forbidden. Use verified human recordings only.' },
+    {
+      name: 'speechSynthesis',
+      message: 'Synthetic speech is forbidden. Use verified human recordings only.',
+    },
+    {
+      name: 'SpeechSynthesisUtterance',
+      message: 'Synthetic speech is forbidden. Use verified human recordings only.',
+    },
   ],
   'no-restricted-properties': [
     'error',
     { object: 'window', property: 'speechSynthesis', message: 'Synthetic speech is forbidden.' },
-    { object: 'globalThis', property: 'speechSynthesis', message: 'Synthetic speech is forbidden.' },
+    {
+      object: 'globalThis',
+      property: 'speechSynthesis',
+      message: 'Synthetic speech is forbidden.',
+    },
   ],
 };
 
@@ -39,7 +49,10 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
     rules: {
       ...noSyntheticSpeech,
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
