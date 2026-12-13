@@ -83,6 +83,14 @@ export function createApp({
   app.all('/api/auth/*splat', (_req, _res, next) => next(notFound('Endpoint')));
 
   app.use('/api', requireJson);
+  // Import files (.apkg / .csv) arrive as a raw body on this one route; everything else is JSON.
+  app.post(
+    '/api/imports',
+    express.raw({
+      type: ['application/octet-stream', 'application/zip', 'text/csv', 'text/plain'],
+      limit: '100mb',
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
 
   const invites = createInviteService(db);

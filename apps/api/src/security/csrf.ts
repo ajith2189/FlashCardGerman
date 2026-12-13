@@ -31,6 +31,8 @@ export function csrfProtection(appOrigin: string): RequestHandler {
 /** State-changing requests with a body must be JSON (blocks form-based CSRF and confusion). */
 export const requireJson: RequestHandler = (req, _res, next) => {
   if (SAFE_METHODS.has(req.method)) return next();
+  // The one binary upload endpoint (import files). CSRF is still blocked by Fetch Metadata and the session cookie.
+  if (req.path === '/imports') return next();
   const length = Number(req.get('content-length') ?? 0);
   const hasBody = length > 0 || req.get('transfer-encoding') !== undefined;
   if (hasBody && !req.is('application/json')) {

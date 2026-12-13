@@ -106,3 +106,14 @@ Must deliver: audio adapters for Wikimedia Commons (pronunciation files by exact
 4. Secrets never in code, logs, tests or git. External services are mocked with small recorded fixtures.
 5. Every external HTTP call goes through `ctx.safeFetch`.
 6. Typecheck, lint and tests green before a commit.
+
+## 6. Wave 3 additions (2026-12-14, main agent)
+
+Contracts added before Wave 3 so the streams need no shared-file changes:
+
+- **Dependencies installed:** web `dexie`, `vite-plugin-pwa`, `workbox-*` (precaching, routing, strategies, core, window); API `fflate` (zip read and write), `csv-parse`, `csv-stringify`. Anki `.apkg` files are zips holding an SQLite database: read it with Node's built-in `node:sqlite` (Node 24) and decompress zstd with `node:zlib`. No other dependency is available; ask via the worklog.
+- **PWA scaffolding (shared, done):** `vite.config.ts` uses `vite-plugin-pwa` in `injectManifest` mode with `src/sw.ts` and `manifest: false`; `main.tsx` calls `initOffline()` from `apps/web/src/lib/offline/index.ts`. The offline stream owns `src/sw.ts`, `src/lib/offline/**`, `apps/web/public/**` (manifest, icons, apple-touch icons) and `features/offline/**`. The manifest is `public/manifest.webmanifest`; the `<link rel="manifest">` and iOS meta tags in `index.html` are a shared-file change to report.
+- **Sync contract:** `syncPullResultSchema` (decks, notes, cards as tombstone-capable rows, referenced media, cursor, `hasMore`) next to the existing push schema in `packages/shared/src/schemas/sync.ts`. Endpoints: `POST /api/sync/push`, `GET /api/sync/pull?cursor&limit`.
+- **Import upload contract:** `POST /api/imports?type=apkg|csv&filename=...` takes a raw body (`application/octet-stream`, `application/zip`, `text/csv` or `text/plain`, up to 100 MB, already parsed into `req.body` as a Buffer). It is the only non-JSON write endpoint; CSRF protection still applies. Everything else about imports follows `schemas/imports.ts`.
+- **Wave 3 workers:** `offline` (branch `feat/offline`, test DB `app_test_offline`, e2e ports 3204/5284), `stats` (`feat/stats`, `app_test_stats`, 3205/5285), `imports` (`feat/imports`, `app_test_imports`, 3206/5286). e2e databases are `app_e2e_<name>`.
+- **Settings keys** workers may need (e.g. a statistics timezone) are NOT available; report them.
