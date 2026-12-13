@@ -15,6 +15,9 @@ import { StudyPage } from '@/features/study/study-page';
 import { AddPage } from '@/features/add/add-page';
 import { AiSettings } from '@/features/ai-settings/ai-settings';
 import { AttributionsPage } from '@/features/attributions/attributions-page';
+import { OfflineSettings } from '@/features/offline/offline-settings';
+import { StatsPage } from '@/features/stats/stats-page';
+import { DataSettings } from '@/features/imports/data-page';
 import { ComingSoon } from '@/features/placeholder/coming-soon';
 
 export const router = createBrowserRouter([
@@ -49,13 +52,15 @@ export const router = createBrowserRouter([
       { path: 'study/*', element: <StudyPage /> },
       { path: 'add', element: <AddPage /> },
       { path: 'sources', element: <AttributionsPage /> },
-      { path: 'stats', element: <ComingSoon title="Statistics" phase="Phase 7" /> },
+      { path: 'stats/*', element: <StatsPage /> },
       {
         path: 'settings',
         element: <SettingsPage />,
         children: [
           { index: true, element: <PreferencesSettings /> },
           { path: 'account', element: <AccountSettings /> },
+          { path: 'offline', element: <OfflineSettings /> },
+          { path: 'data', element: <DataSettings /> },
           {
             path: 'ai',
             element: (
