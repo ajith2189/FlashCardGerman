@@ -1,0 +1,218 @@
+# Architecture Decision Records
+
+Each ADR records its context, the decision, the alternatives and the consequences. Evidence and source links are in [`RESEARCH.md`](RESEARCH.md). Status values: *Proposed* (awaiting owner approval), *Accepted*, *Superseded*.
+
+All ADRs below are **Proposed — Phase 0, 2026-12-13**.
+
+---
+
+## ADR-001 — PostgreSQL instead of MongoDB
+
+- **Context:** The data is relational (users → decks → notes → cards → review logs), and statistics need aggregate SQL. Deployment may be a Raspberry Pi 4, where official MongoDB 5+ builds don't run.
+- **Decision:** PostgreSQL **18.x** (official `postgres:18` image, amd64 + arm64). PostgreSQL 19.0 was released on 2026-11-19; we upgrade once 19.x has matured. JSONB is used only for type-specific grammar details, field confidence/sources and provider-specific metadata.
+- **Alternatives:** MongoDB (rejected: relational data, Pi 4 support); SQLite (simple, but weaker concurrency for several users plus background jobs, and no pg-boss).
+- **Consequences:**
+  - Use the `postgres:18` data path `/var/lib/postgresql`, not `/var/lib/postgresql/data`.
+  - Use real foreign keys, enums and indexes.
+  - The job queue lives in the same database.
+
+## ADR-002 — Drizzle ORM instead of Prisma
+
+- **Context:** We need type safety, SQL migrations, strong raw-SQL ergonomics for statistics, JSONB, enums, a small footprint on arm64 and a monorepo that shares Zod schemas.
+- **Decision:** **Drizzle ORM + drizzle-kit**, versions pinned exactly. We start on the latest **stable 0.45.x line with drizzle-zod**. We use mainly the SQL-like core query builder, which changes little between versions, so moving to 1.0 when it is stable is a small step. Migrations are generated SQL files committed to git and run on deploy.
+- **Alternatives:**
+  - Prisma 7: good DX, but `prisma@latest` currently resolves to a breaking 8.0 RC, and its raw SQL is less ergonomic.
+  - Drizzle 1.0 RC: newest API, but breaking changes are still landing.
+- **Consequences:**
+  - No native binaries.
+  - Zod insert/select schemas are derived from tables.
+  - We write more SQL by hand, which suits statistics.
+
+## ADR-003 — Authentication: Better Auth + Argon2id + custom invites
+
+- **Context:** The app needs:
+  - invite-only registration with single-use, expiring codes;
+  - admin/member roles;
+  - server-side sessions with HTTP-only, SameSite cookies;
+  - session rotation, "sign out everywhere" and password change;
+  - Google OAuth later, so the design must leave room for it;
+  - adherence to OWASP guidance.
+- **Decision:** **Better Auth 1.7.x** with:
+  - the Drizzle adapter and database sessions;
+  - the `admin` plugin for roles;
+  - `cookieCache` **disabled**, so revocation takes effect immediately.
+
+  Password hashing is **Argon2id via `@node-rs/argon2`** (prebuilt arm64) with the OWASP minimum parameters m=19456 KiB, t=2, p=1. Better Auth's own example parameters are too heavy for a Pi. Invites are our own `invites` table, which stores only a SHA-256 hash of the code. A `before` hook on sign-up validates the code and consumes it atomically in a transaction. Public sign-up is disabled otherwise. The first admin is created by a CLI seed command.
+- **Alternatives:**
+  - A hand-rolled session system following the Lucia/Copenhagen Book guidance: full control, but more security-sensitive code to own.
+  - Passport and express-session with connect-pg-simple: dated, with no releases since 2023/24.
+  - Lucia itself: deprecated.
+- **Consequences:**
+  - Better Auth owns its tables (`user`, `session`, `account`, `verification`). These map to the spec's `users` and `sessions`. App-specific user settings live in a `user_settings` table.
+  - Better Auth is ESM-only, so the API is ESM throughout.
+  - Its CSRF/origin checks cover only `/api/auth/*`; our routes get their own (ADR-004).
+  - Google OAuth later is a configuration change.
+
+## ADR-004 — Web security baseline
+
+- **Decision:**
+  - **Same-origin deployment:** Caddy serves the SPA and proxies `/api`, so no CORS is needed. Strict CORS (no origins allowed) stays as defence-in-depth.
+  - **CSRF:** Fetch Metadata (`Sec-Fetch-Site` must be `same-origin` for state-changing requests), with an `Origin` check as fallback, plus a required `application/json` content type and `SameSite=Lax` cookies. This follows the current OWASP CSRF cheat sheet. `csurf` is deprecated; `csrf-csrf` is available should tokens ever be needed.
+  - **Security headers:** helmet 9 (CSP without `unsafe-inline` scripts, HSTS in production).
+  - **Rate limiting:** express-rate-limit 8 on login, invites, generation and media search.
+  - **Validation:** Zod on every request.
+  - **SSRF:** an outbound fetch helper with a domain allowlist, a timeout, a size cap and content-type checks.
+  - **Provider API keys:** AES-256-GCM with a random 12-byte IV and a key ID (`v1:`) for rotation; never returned to the browser.
+- **Alternatives:** a synchroniser-token CSRF (unnecessary for a same-origin JSON API).
+
+## ADR-005 — Monorepo, package manager and tooling
+
+- **Decision:**
+  - **Layout:** a pnpm 12 workspace containing `apps/web`, `apps/api`, `packages/shared` (Zod schemas, types, German text utilities, FSRS wrapper) and `packages/config` (tsconfig and ESLint presets).
+  - **pnpm** is pinned via `packageManager` and installed with `pnpm/setup` in CI and a standalone install in Docker. Corepack is gone from Node ≥25.
+  - **Node 26 LTS** with **TypeScript 6.0.x pinned**. TS 7 breaks typescript-eslint today.
+  - **Linting and formatting:** ESLint 10 (flat config) with typescript-eslint 8, and Prettier with the Tailwind plugin.
+- **Alternatives:**
+  - npm workspaces: slower, weaker isolation.
+  - Turborepo/Nx: unnecessary at this size.
+  - Biome: good, but its Tailwind class sorting is less mature.
+
+## ADR-006 — API stack
+
+- **Decision:**
+  - **Server:** Express 5.3 (async errors are forwarded automatically).
+  - **Validation:** Zod 4.6 schemas from `packages/shared`, used by both the web client and the API.
+  - **API docs:** an OpenAPI 3.1 document generated with **zod-openapi** and served at `/api/docs`.
+  - **Logging:** pino 10 with pino-http, redacting secrets, cookies and authorization headers.
+  - **Errors:** central error middleware maps to RFC 9457 problem+json.
+  - **Code layout:** routes → services → adapters (external providers). Route handlers never call providers directly.
+  - **Background jobs:** **pg-boss 12** for imports, lexicon/Tatoeba import, generation, the FSRS optimiser and backups-to-disk checks.
+- **Alternatives:**
+  - graphile-worker: also good; pg-boss has richer retry/cron/dead-letter support.
+  - BullMQ: needs Redis, which means extra infrastructure.
+
+## ADR-007 — Frontend stack
+
+- **Decision:**
+  - **Core:** React 19.3, Vite 8, Tailwind CSS 4.3 (CSS-first `@theme` tokens) and shadcn/ui on **Base UI**, the current default primitives.
+  - **Routing:** React Router 8 in **data mode**. Framework mode is unnecessary for an offline SPA.
+  - **State and forms:** TanStack Query 5 for server state, Zustand 5 for light UI state, and React Hook Form with `@hookform/resolvers` and Zod.
+  - **Offline storage:** Dexie 4 with dexie-react-hooks.
+  - **Charts:** visx primitives (the heatmap and small charts), lazy-loaded on the Statistics route.
+  - **Animation:** Motion only where it adds value, via LazyMotion.
+- **Alternatives:** TanStack Router (also good, but the spec names React Router); Recharts (heavier, around 178 kB gzip).
+
+## ADR-008 — PWA and offline tooling
+
+- **Decision:** **vite-plugin-pwa 2 in `injectManifest` mode** (Workbox 7.4) with our own service worker.
+  - **Precache:** only the app shell is precached.
+  - **Media caching:** media is **never** cached by blanket runtime rules. The app explicitly downloads deck media into Cache Storage, indexed in Dexie, **only when the asset's `caching_allowed` flag is true**. Unsplash images are never cached.
+  - **Persistent storage:** `navigator.storage.persist()` is requested.
+  - **Sync:** runs in the foreground because iOS has no Background Sync: on app start, on `online`, on `visibilitychange` → visible, and at the end of a session.
+- **Alternatives:** Serwist 9 (a maintained fallback with the same model); hand-written Workbox.
+
+## ADR-009 — Gestures
+
+- **Decision:** a **hand-rolled `useSwipe` hook on Pointer Events**:
+  - `touch-action: pan-y` before the gesture starts and `none` while dragging, with `setPointerCapture`;
+  - distance and velocity thresholds;
+  - a drag transform with a label showing which rating will apply;
+  - mouse and touch through one code path;
+  - no animation under reduced motion;
+  - a per-card "rating committed" latch in the study state machine, so a swipe and a button can never both fire for one card.
+
+  The mapping (default left = Hard, right = Easy) comes from user settings.
+- **Alternatives:** `@use-gesture/react` (unmaintained since 2024-03); Motion drag (heavier, and harder to guarantee single-fire).
+- **Consequences:** Swipes are tested with synthetic pointer/touch events in Playwright (WebKit, iPad Pro 11 descriptor). Real-iPad QA is still needed in Phase 10.
+
+## ADR-010 — FSRS scheduling
+
+- **Decision:** **ts-fsrs 6.0.x**, wrapped in `packages/shared/fsrs`.
+  - **Algorithm:** FSRS-7, the library default.
+  - **Parameters:** `request_retention` is per user (default 0.90), with fuzz enabled. Fuzz is deterministic because it is seeded by card ID and review count.
+  - **Interval labels:** `preview()` returns all four outcomes to label the buttons.
+  - **Reviews:** `review()` applies a rating.
+  - **Undo:** a compensating "undo" log; the previous card state is restored from the snapshot stored in the log.
+  - **Rebuilding state:** `Reschedule.replay()` rebuilds card state from `review_logs`, and is used for sync, Anki history import and parameter changes.
+  - **Day boundary:** the user's time zone plus day-start hour (default 04:00) defines "today".
+  - **Optimiser:** `@open-spaced-repetition/binding` 0.6.x runs as a pg-boss job. It is offered once a user has ≥ 64 eligible cards with history (the fsrs-rs minimum), and a before/after comparison is shown.
+- **Consequences:**
+  - The FSRS version and the parameters are stored per user. A future FSRS version change requires an explicit migration job that rebuilds card states by replaying the logs.
+  - The optimiser is marked "beta" in the UI.
+
+## ADR-011 — Offline sync and conflict policy
+
+- **Context:** iPad reviews happen offline, so sync must be idempotent and safe across devices.
+- **Decision:**
+  1. **Reviews are an append-only event log.** Each review carries a client-generated UUIDv7 (`client_review_id`, UNIQUE per user). The client also sends the card's state as it was when the review was made.
+  2. **Upload and replay.** The client uploads queued events in order. The server inserts them with `ON CONFLICT DO NOTHING`, so a duplicate upload is a no-op. It then **recomputes each affected card's FSRS state by replaying all of the card's non-undone logs in `reviewed_at` order**. The server is the source of truth for scheduling.
+  3. **Undo is an event** (`undo` referencing the `client_review_id`), never a destructive delete. This makes it offline-safe and replayable.
+  4. **Note content edits use last-writer-wins per note**, based on `updated_at` plus a `version` counter. A stale edit returns 409 with the current note, and the UI offers to keep mine or keep theirs.
+  5. **Deleted or suspended cards:** reviews for a card that was deleted elsewhere are stored in a `sync_rejections` report and shown as "N reviews skipped (card deleted)". They are never silently dropped. Reviews for suspended cards are accepted.
+  6. **Download.** After the upload, the client pulls the deltas changed since its last sync cursor (`updated_at > cursor`, including tombstones).
+- **Alternatives:** "latest device state wins" for cards, which is fragile because two devices reviewing the same card offline would lose reviews.
+
+## ADR-012 — Data sources and licences
+
+- **Decision:**
+  - **Lexicon:**
+    - **Main source: the kaikki.org raw English-Wiktionary extract**, stream-filtered to `lang_code=="de"` because it has English glosses.
+    - **Additional source: the German-Wiktionary (dewiktionary) extract**, which supplies gender, separability (`trennbar`) and full conjugation/declension tables.
+    - A small importer CLI streams the gzip files. Filtering runs on the dev machine or in a GitHub Action, which produces a compact German-only artifact for the Pi.
+    - We build `dictionary_entries` plus a `dictionary_forms (form → lemma)` table from `form_of` and `forms[]`.
+    - Licence: CC BY-SA 4.0. Wiktionary is credited on the attributions page, and exported decks containing Wiktionary content are marked CC BY-SA 4.0.
+  - **Sentences:**
+    - **Tatoeba weekly per-language exports:** `deu_sentences_detailed`, `deu-eng_links`, the English sentences, and `deu_sentences_with_audio`.
+    - Sentences are CC BY 2.0 FR, with a username credit and a link to each sentence.
+    - Audio: **recordings with an empty licence are dropped at import**. CC BY and CC BY-NC are kept, each with its licence stored, and NC is flagged so it can be purged if the app is ever monetised.
+    - The weekly refresh job is optional.
+  - **Audio files:**
+    - Wikimedia Commons files, with licence, author and attribution fetched via `imageinfo&iiprop=extmetadata` in batches of 50. HTML in the `Artist` field is stripped.
+    - Tatoeba audio comes from `tatoeba.org/audio/download/{id}` and is MP3.
+    - **We serve MP3**: Commons `mp3_url` transcodes or Tatoeba MP3. Ogg is not used because it fails on iPadOS < 18.4.
+    - Audio is cached on our server and offline where the licence allows (CC BY, BY-SA and BY-NC all permit copying with attribution).
+    - **No TTS anywhere.** No speech-synthesis code path exists, and a lint rule bans `speechSynthesis`.
+  - **Images:**
+    - **Wikimedia Commons and Openverse** are the main providers: they are cacheable, with per-file licences.
+    - **Unsplash is an optional, hotlink-only provider.** It needs a free API key, a `download_location` ping when an image is picked, and UTM credit links. Its images are flagged `caching_allowed=false` and show a placeholder offline.
+    - The AI image fallback runs through the provider layer and is flagged `ai_generated`.
+  - **Frequency:** a Leipzig Corpora Collection German word list (CC BY 4.0), lemmatised through our form table.
+  - **CEFR:** no openly licensed German CEFR list exists, and the Goethe lists are copyrighted. The CEFR level is therefore **estimated** from frequency bands, optionally refined by an AI estimate. It is always labelled "estimated" and editable.
+  - **Wikimedia etiquette:** a descriptive User-Agent with contact details taken from the environment, serial requests, ≤2 parallel media downloads, and standard thumbnail widths only.
+  - **Forvo:** not used in v1 (paid, and it forbids caching). The audio provider interface keeps room for it.
+- **Consequences:** Every media asset and example stores its provenance: provider, source URL, author, licence, licence URL, attribution text, retrieval date, `caching_allowed` and `ai_generated`.
+
+## ADR-013 — AI provider layer
+
+- **Decision:**
+  - **Interface:** `AiProvider { id; generateStructured<T>(zodSchema, messages, opts) → {data, usage, model, latencyMs}; generateImage?(prompt, opts); testConnection() }`. There is one adapter file per provider, registered in a registry.
+  - **Order:** Gemini first (`@google/genai`, with a configurable default model), then Anthropic (`@anthropic-ai/sdk`), OpenAI (`openai`, Responses API) and Ollama (plain `fetch`, base URL).
+  - **SDK loading:** each SDK is imported lazily.
+  - **Structured output:** `z.toJSONSchema()` produces the schema passed to the provider's native structured-output feature. The response is **always re-validated with Zod**, with one repair retry.
+  - **Reliability:** a timeout of 30 s, exponential backoff with jitter, and fallback to the next enabled provider by priority.
+  - **Cost tracking:** a configurable price table per model, used to estimate cost from usage.
+  - **Prompt-injection hygiene:** user text goes only inside delimited data fields, never as instructions.
+  - **Caching:** results are cached by (normalised lemma, input type, prompt version).
+  - **Limits:** a daily per-user generation limit.
+- **Consequences:**
+  - **Gemini's free tier lets Google use the data**, so the settings page shows this notice. The owner decides whether to use a paid key.
+  - Google is retiring some model IDs and changing prices in early 2027, so model names are never hard-coded beyond the defaults, which can be changed in Settings.
+
+## ADR-014 — Anki and CSV import
+
+- **Decision:**
+  - **`.apkg` reading:** `yauzl` reads the zip, with limits on entry count, per-entry size and total uncompressed size; the same limits apply to the zstd output. **`collection.anki21b`** is decompressed with `node:zlib` zstd, and `collection.anki21`/`.anki2` is used as the legacy fallback. The database is read with `node:sqlite`, or `better-sqlite3` if `node:sqlite` proves unstable.
+  - **Media and mapping:** we decode the protobuf/zstd media map. Queries never sort by `COLLATE unicase` columns.
+  - **Imported content:** notes are imported through a field-mapping preview. History is optional: revlog is replayed into FSRS.
+  - **CSV:** `csv-parse` 7 (streaming), with a dry run, validation and an error report.
+  - **Jobs:** imports run as pg-boss jobs inside one transaction per batch, with a staging table, so a failed import never touches existing data.
+
+## ADR-015 — Deployment and hosting
+
+- **Decision:**
+  - **Docker Compose stack:** `caddy` (v2.11, automatic HTTPS, serves the built SPA, proxies `/api`), `api` (`node:26-trixie-slim`, runs migrations on start), `postgres:18` and `backup` (`prodrigestivill/postgres-backup-local:18`, daily/weekly/monthly rotation). Every image is multi-arch.
+  - **Recommended home setup:** Raspberry Pi 5 (8 GB) + NVMe SSD + 64-bit Raspberry Pi OS (Trixie). **Tailscale** provides access for the owner and friends: free for ≤6 users, with real Let's Encrypt certificates for the `*.ts.net` name, which iOS PWA install needs. Rename the machine before issuing certificates (certificate transparency logs are public).
+  - **No-install alternative for friends:** Cloudflare Tunnel + Access, which needs the owner's own domain. Cloudflare's terms about audio-heavy traffic are noted.
+  - **Cloud option:** an Oracle Cloud Always Free Ampere VM (now 2 OCPU / 12 GB) running the same Compose stack. The managed alternative is Koyeb free (Frankfurt) + Neon free Postgres.
+  - **CI:** GitHub Actions running checkout v7, setup-node v7 and pnpm/setup. Postgres runs as a service container. Multi-arch images are built on **native `ubuntu-24.04-arm` runners** where available, otherwise with QEMU, and pushed to GHCR.
+  - **Dev:** a Codespaces devcontainer with Compose and Postgres, with Playwright limited to Chromium + WebKit.
