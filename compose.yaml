@@ -1,0 +1,89 @@
+# Production-style stack. All images are multi-arch (linux/amd64 + linux/arm64).
+# Usage: cp .env.example .env (fill it in) && docker compose up -d --build
+name: gvs
+
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_APP_NAME: ${APP_NAME:-German Vocabulary Studio}
+    image: ${IMAGE_PREFIX:-ghcr.io/ajith2189/flashcardgerman}/web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: api
+    image: ${IMAGE_PREFIX:-ghcr.io/ajith2189/flashcardgerman}/api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_NAME: ${APP_NAME:-German Vocabulary Studio}
+      APP_ORIGIN: https://${SITE_ADDRESS:-localhost}
+      DATABASE_URL: postgres://${POSTGRES_USER:-gvs}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gvs}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: '1'
+      RUN_MIGRATIONS: 'true'
+      OUTBOUND_CONTACT: ${OUTBOUND_CONTACT:-}
+    volumes:
+      - media:/app/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gvs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-gvs}
+    # postgres:18+ keeps data under /var/lib/postgresql (NOT .../data) — see RESEARCH.md.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-gvs}
+      POSTGRES_USER: ${POSTGRES_USER:-gvs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      SCHEDULE: '@daily'
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_KEEP_WEEKS: 4
+      BACKUP_KEEP_MONTHS: 6
+      HEALTHCHECK_PORT: 8080
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

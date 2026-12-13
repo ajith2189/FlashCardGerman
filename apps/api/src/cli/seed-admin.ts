@@ -1,17 +1,18 @@
 /**
- * Creates the first admin account. Usage:
+ * Creates the first admin account. Usage (dev):
  *   ADMIN_EMAIL=you@example.com ADMIN_NAME="You" ADMIN_PASSWORD='long passphrase' pnpm seed:admin
+ *   In Docker: docker compose exec -e ADMIN_EMAIL=... -e ADMIN_NAME=... -e ADMIN_PASSWORD=... api node dist/cli/seed-admin.js
  * Refuses to run if an admin already exists (use the app's invite flow instead).
  */
 import { eq } from 'drizzle-orm';
 import { registerWithInviteSchema } from '@gvs/shared';
-import { loadConfig } from '../src/config.js';
-import { createDb } from '../src/db/client.js';
-import { runMigrations } from '../src/db/migrate.js';
-import { user } from '../src/db/schema.js';
-import { createAuth } from '../src/auth/auth.js';
-import { createInviteService } from '../src/services/invites.js';
-import { registerWithInvite } from '../src/services/registration.js';
+import { loadConfig } from '../config.js';
+import { createDb } from '../db/client.js';
+import { runMigrations } from '../db/migrate.js';
+import { user } from '../db/schema.js';
+import { createAuth } from '../auth/auth.js';
+import { createInviteService } from '../services/invites.js';
+import { registerWithInvite } from '../services/registration.js';
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);

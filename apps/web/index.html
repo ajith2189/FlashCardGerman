@@ -12,15 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>German Vocabulary Studio</title>
-    <script>
-      // Apply the theme before first paint to avoid a flash.
-      (function () {
-        var t = localStorage.getItem('gvs-theme') || 'system';
-        var dark =
-          t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('dark');
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
