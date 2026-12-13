@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Each ADR records its context, the decision, the alternatives and the consequences. Evidence and source links are in [`RESEARCH.md`](RESEARCH.md). Status values: *Proposed* (awaiting owner approval), *Accepted*, *Superseded*.
+Each ADR records its context, the decision, the alternatives and the consequences. Evidence and source links are in [`RESEARCH.md`](RESEARCH.md). Status values: _Proposed_ (awaiting owner approval), _Accepted_, _Superseded_.
 
 All ADRs below are **Proposed — Phase 0, 2026-12-13**.
 
@@ -43,6 +43,7 @@ All ADRs below are **Proposed — Phase 0, 2026-12-13**.
   - `cookieCache` **disabled**, so revocation takes effect immediately.
 
   Password hashing is **Argon2id via `@node-rs/argon2`** (prebuilt arm64) with the OWASP minimum parameters m=19456 KiB, t=2, p=1. Better Auth's own example parameters are too heavy for a Pi. Invites are our own `invites` table, which stores only a SHA-256 hash of the code. A `before` hook on sign-up validates the code and consumes it atomically in a transaction. Public sign-up is disabled otherwise. The first admin is created by a CLI seed command.
+
 - **Alternatives:**
   - A hand-rolled session system following the Lucia/Copenhagen Book guidance: full control, but more security-sensitive code to own.
   - Passport and express-session with connect-pg-simple: dated, with no releases since 2023/24.
@@ -122,6 +123,7 @@ All ADRs below are **Proposed — Phase 0, 2026-12-13**.
   - a per-card "rating committed" latch in the study state machine, so a swipe and a button can never both fire for one card.
 
   The mapping (default left = Hard, right = Easy) comes from user settings.
+
 - **Alternatives:** `@use-gesture/react` (unmaintained since 2024-03); Motion drag (heavier, and harder to guarantee single-fire).
 - **Consequences:** Swipes are tested with synthetic pointer/touch events in Playwright (WebKit, iPad Pro 11 descriptor). Real-iPad QA is still needed in Phase 10.
 
