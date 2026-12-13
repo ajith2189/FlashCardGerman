@@ -16,20 +16,45 @@ export function isLearningState(state: CardMemory['state']): boolean {
 
 /**
  * Orders cards of a queue so that siblings (cards of the same note) are not adjacent when avoidable.
- * Greedy and stable: keeps the input order, but when the next card shares the note of the previous one it takes
- * the first later card of another note instead (siblings are only forced together when nothing else is left).
+ * Keeps the input order as far as possible: each step takes the first card that is not a sibling of the previous
+ * one AND still leaves an arrangement without adjacent siblings (so siblings are not pushed to the tail).
+ * When no such arrangement exists at all, the remaining siblings stay in input order.
  */
 export function spreadSiblings<T extends { noteId: string }>(cards: readonly T[]): T[] {
   const rest = [...cards];
+  const counts = new Map<string, number>();
+  for (const c of rest) counts.set(c.noteId, (counts.get(c.noteId) ?? 0) + 1);
+
+  // After placing a card of note `last`, can the `total` remaining cards still be arranged without adjacency?
+  const feasible = (total: number, last: string | undefined): boolean => {
+    for (const [note, n] of counts) {
+      const max = note === last ? Math.floor(total / 2) : Math.ceil(total / 2);
+      if (n > max) return false;
+    }
+    return true;
+  };
+
   const out: T[] = [];
   while (rest.length > 0) {
-    const prev = out[out.length - 1];
-    let idx = 0;
-    if (prev && rest[0]!.noteId === prev.noteId) {
-      const other = rest.findIndex((c) => c.noteId !== prev.noteId);
-      if (other !== -1) idx = other;
+    const prev = out[out.length - 1]?.noteId;
+    let idx = -1;
+    let firstFree = -1;
+    for (let i = 0; i < rest.length; i++) {
+      const id = rest[i]!.noteId;
+      if (id === prev) continue;
+      if (firstFree === -1) firstFree = i;
+      counts.set(id, counts.get(id)! - 1);
+      const ok = feasible(rest.length - 1, id);
+      counts.set(id, counts.get(id)! + 1);
+      if (ok) {
+        idx = i;
+        break;
+      }
     }
-    out.push(rest.splice(idx, 1)[0]!);
+    if (idx === -1) idx = firstFree !== -1 ? firstFree : 0;
+    const [picked] = rest.splice(idx, 1);
+    counts.set(picked!.noteId, counts.get(picked!.noteId)! - 1);
+    out.push(picked!);
   }
   return out;
 }

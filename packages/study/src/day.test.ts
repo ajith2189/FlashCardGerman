@@ -73,5 +73,10 @@ describe('queue helpers', () => {
     const forced = spreadSiblings([c('1', 'a'), c('2', 'a')]);
     expect(forced.map((x) => x.id)).toEqual(['1', '2']);
     expect(spreadSiblings([])).toEqual([]);
+    // pairs must not end with a forced adjacent pair
+    const pairs = spreadSiblings(
+      ['a', 'a', 'b', 'b', 'c', 'c'].map((n, i) => ({ id: i, noteId: n })),
+    );
+    for (let i = 1; i < pairs.length; i++) expect(pairs[i]!.noteId).not.toBe(pairs[i - 1]!.noteId);
   });
 });
