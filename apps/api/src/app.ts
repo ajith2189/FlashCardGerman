@@ -16,6 +16,7 @@ import { createAccountService } from './services/account.js';
 import { healthRoutes } from './routes/health.js';
 import { inviteRoutes } from './routes/invites.js';
 import { meRoutes } from './routes/me.js';
+import { sessionRoutes } from './routes/session.js';
 import { buildOpenApiDocument } from './routes/openapi.js';
 
 export function createApp({ config, db, logger }: { config: Config; db: Db; logger: Logger }) {
@@ -49,11 +50,12 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
   });
   app.use('/api', csrfProtection(config.APP_ORIGIN));
 
-  // Better Auth handles its own body parsing, so it is mounted before express.json().
-  // Public sign-up is closed: registration goes through /api/invites/redeem (ADR-003).
-  app.post('/api/auth/sign-up/email', (_req, _res, next) => next(notFound('Endpoint')));
-  app.use('/api/auth/sign-in', limiters.login);
-  app.all('/api/auth/*splat', toNodeHandler(auth));
+  // Better Auth's HTTP surface is closed except sign-out (allowlist). Login and registration go
+  // through our own routes, which never return the session token in a response body (ADR-003).
+  // Future OAuth callbacks get added to this allowlist.
+  const authHandler = toNodeHandler(auth);
+  app.post('/api/auth/sign-out', (req, res) => void authHandler(req, res));
+  app.all('/api/auth/*splat', (_req, _res, next) => next(notFound('Endpoint')));
 
   app.use('/api', requireJson);
   app.use(express.json({ limit: '1mb' }));
@@ -68,6 +70,7 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
   });
 
   app.use('/api', healthRoutes(db));
+  app.use('/api', sessionRoutes({ auth, limiter: limiters.login }));
   app.use(
     '/api',
     inviteRoutes({ db, auth, invites, requireAuth, requireAdmin, limiter: limiters.invites }),

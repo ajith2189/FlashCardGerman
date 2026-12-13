@@ -102,17 +102,41 @@ describe('sessions and login', () => {
   it('signs in with email/password and rejects a wrong password', async () => {
     const u = await ctx.createUser();
     const bad = await request(ctx.app)
-      .post('/api/auth/sign-in/email')
+      .post('/api/session')
       .send({ email: u.email, password: 'wrong password!!' });
     expect(bad.status).toBe(401);
     const agent = request.agent(ctx.app);
-    const ok = await agent
-      .post('/api/auth/sign-in/email')
-      .send({ email: u.email, password: u.password });
+    const ok = await agent.post('/api/session').send({ email: u.email, password: u.password });
     expect(ok.status).toBe(200);
     expect(ok.headers['set-cookie']?.[0]).toMatch(/HttpOnly/i);
     expect(ok.headers['set-cookie']?.[0]).toMatch(/SameSite=Lax/i);
     expect((await agent.get('/api/me')).status).toBe(200);
+  });
+
+  it('never returns the session token in a response body', async () => {
+    const u = await ctx.createUser();
+    const res = await request(ctx.app)
+      .post('/api/session')
+      .send({ email: u.email, password: u.password });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(/token/i);
+    expect(res.body.email).toBe(u.email);
+  });
+
+  it("closes Better Auth's HTTP endpoints except sign-out", async () => {
+    const u = await ctx.createUser();
+    expect((await u.agent.get('/api/auth/get-session')).status).toBe(404);
+    expect((await u.agent.get('/api/auth/list-sessions')).status).toBe(404);
+    expect(
+      (
+        await request(ctx.app)
+          .post('/api/auth/sign-in/email')
+          .send({ email: u.email, password: u.password })
+      ).status,
+    ).toBe(404);
+    const out = await u.agent.post('/api/auth/sign-out').send({});
+    expect(out.status).toBe(200);
+    expect((await u.agent.get('/api/me')).status).toBe(401);
   });
 
   it('requires authentication for /api/me', async () => {
@@ -122,7 +146,7 @@ describe('sessions and login', () => {
   it('signs out everywhere', async () => {
     const u = await ctx.createUser();
     const second = request.agent(ctx.app);
-    await second.post('/api/auth/sign-in/email').send({ email: u.email, password: u.password });
+    await second.post('/api/session').send({ email: u.email, password: u.password });
     const list = await u.agent.get('/api/me/sessions');
     expect(list.body).toHaveLength(2);
     const res = await u.agent.post('/api/me/sessions/revoke-all').send({});
@@ -134,7 +158,7 @@ describe('sessions and login', () => {
   it('changes the password and revokes other sessions', async () => {
     const u = await ctx.createUser();
     const other = request.agent(ctx.app);
-    await other.post('/api/auth/sign-in/email').send({ email: u.email, password: u.password });
+    await other.post('/api/session').send({ email: u.email, password: u.password });
     const res = await u.agent.post('/api/me/password').send({
       currentPassword: u.password,
       newPassword: 'another long passphrase',
@@ -144,7 +168,7 @@ describe('sessions and login', () => {
     expect((await other.get('/api/me')).status).toBe(401);
     expect((await u.agent.get('/api/me')).status).toBe(200);
     const login = await request(ctx.app)
-      .post('/api/auth/sign-in/email')
+      .post('/api/session')
       .send({ email: u.email, password: 'another long passphrase' });
     expect(login.status).toBe(200);
   });

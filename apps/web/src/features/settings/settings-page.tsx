@@ -1,0 +1,36 @@
+import { NavLink, Outlet } from 'react-router';
+import { PageHeader } from '@/components/ui/card';
+import { useMe } from '@/lib/auth';
+import { cn } from '@/lib/cn';
+
+export function SettingsPage() {
+  const me = useMe();
+  const tabs = [
+    { to: '/settings', label: 'Study & display', end: true },
+    { to: '/settings/account', label: 'Account & security' },
+    ...(me.data?.role === 'admin' ? [{ to: '/settings/invites', label: 'Invites' }] : []),
+  ];
+  return (
+    <div>
+      <PageHeader title="Settings" />
+      <nav aria-label="Settings sections" className="mb-6 flex gap-2 overflow-x-auto">
+        {tabs.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            className={({ isActive }) =>
+              cn(
+                'inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 text-sm font-medium',
+                isActive ? 'bg-accent-soft text-text' : 'text-muted hover:bg-surface-muted',
+              )
+            }
+          >
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
+      <Outlet />
+    </div>
+  );
+}

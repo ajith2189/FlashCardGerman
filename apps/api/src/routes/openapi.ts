@@ -7,6 +7,7 @@ import {
   inviteCheckSchema,
   inviteCodeSchema,
   inviteSchema,
+  loginSchema,
   meSchema,
   problemSchema,
   registerWithInviteSchema,
@@ -40,11 +41,11 @@ export function buildOpenApiDocument(appName: string) {
           responses: { '200': { description: 'Ready' }, '503': { description: 'Unavailable' } },
         },
       },
-      '/api/auth/sign-in/email': {
+      '/api/session': {
         post: {
-          summary: 'Sign in (Better Auth)',
-          requestBody: json(z.object({ email: z.string(), password: z.string() })),
-          responses: { '200': { description: 'Signed in; session cookie set' }, '401': problem },
+          summary: 'Sign in. Sets an HttpOnly session cookie; the token is never in the body.',
+          requestBody: json(loginSchema),
+          responses: { '200': { description: 'Signed in', ...json(meSchema) }, '401': problem },
         },
       },
       '/api/auth/sign-out': {

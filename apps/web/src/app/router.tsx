@@ -1,0 +1,61 @@
+import { createBrowserRouter } from 'react-router';
+import { AppLayout } from './layout';
+import { RedirectIfAuthed, RequireAdmin, RequireAuth } from './guards';
+import { LoginPage } from '@/features/auth/login-page';
+import { InvitePage } from '@/features/auth/invite-page';
+import { DashboardPage } from '@/features/dashboard/dashboard-page';
+import { SettingsPage } from '@/features/settings/settings-page';
+import { PreferencesSettings } from '@/features/settings/preferences';
+import { AccountSettings } from '@/features/settings/account';
+import { InvitesPage } from '@/features/admin/invites-page';
+import { ComingSoon } from '@/features/placeholder/coming-soon';
+
+export const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: (
+      <RedirectIfAuthed>
+        <LoginPage />
+      </RedirectIfAuthed>
+    ),
+  },
+  {
+    path: '/invite/:code?',
+    element: (
+      <RedirectIfAuthed>
+        <InvitePage />
+      </RedirectIfAuthed>
+    ),
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: 'decks', element: <ComingSoon title="Decks" phase="Phase 2" /> },
+      { path: 'study', element: <ComingSoon title="Study" phase="Phase 3" /> },
+      { path: 'add', element: <ComingSoon title="Add vocabulary" phase="Phase 2 and 4" /> },
+      { path: 'stats', element: <ComingSoon title="Statistics" phase="Phase 7" /> },
+      {
+        path: 'settings',
+        element: <SettingsPage />,
+        children: [
+          { index: true, element: <PreferencesSettings /> },
+          { path: 'account', element: <AccountSettings /> },
+          {
+            path: 'invites',
+            element: (
+              <RequireAdmin>
+                <InvitesPage />
+              </RequireAdmin>
+            ),
+          },
+        ],
+      },
+      { path: '*', element: <ComingSoon title="Not found" phase="this page does not exist" /> },
+    ],
+  },
+]);
