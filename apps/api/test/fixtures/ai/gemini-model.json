@@ -1,0 +1,5 @@
+{
+  "name": "models/gemini-3.1-flash-lite",
+  "displayName": "Gemini 3.1 Flash-Lite",
+  "supportedGenerationMethods": ["generateContent"]
+}

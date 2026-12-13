@@ -1,0 +1,27 @@
+{
+  "id": "resp_01",
+  "object": "response",
+  "created_at": 1770000000,
+  "status": "completed",
+  "model": "gpt-6-luna-2026-11-01",
+  "output": [
+    {
+      "id": "msg_01",
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "{\"german\": \"das Brot\", \"english\": \"bread\", \"article\": \"das\"}",
+          "annotations": []
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 12,
+    "total_tokens": 42
+  }
+}

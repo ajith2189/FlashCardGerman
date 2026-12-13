@@ -1,0 +1,11 @@
+1	die	1000000
+2	Ich	900000
+3	gehen	5000
+4	ging	4000
+5	geht	3000
+6	Brot	2000
+7	brot	100
+8	123	50
+9	Brote	900
+10	zzzxyz	10
+bad line
