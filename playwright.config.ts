@@ -19,6 +19,7 @@ const apiEnv = {
   BETTER_AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0123456789',
   ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64'),
   LOG_LEVEL: 'warn',
+  JOBS_ENABLED: 'false',
 };
 
 export default defineConfig({

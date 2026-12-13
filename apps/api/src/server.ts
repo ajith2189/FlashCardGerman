@@ -3,7 +3,7 @@ import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { createLogger } from './lib/logger.js';
 import { createApp } from './app.js';
-import { createPgBossQueue } from './jobs/queue.js';
+import { createMemoryQueue, createPgBossQueue } from './jobs/queue.js';
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -14,7 +14,9 @@ if (config.RUN_MIGRATIONS) {
   await runMigrations(db);
 }
 
-const jobs = createPgBossQueue(config.DATABASE_URL, logger);
+const jobs = config.JOBS_ENABLED
+  ? createPgBossQueue(config.DATABASE_URL, logger)
+  : createMemoryQueue();
 const { app, jobDefinitions } = createApp({ config, db, logger, jobs });
 await jobs.start();
 await jobs.register(jobDefinitions);

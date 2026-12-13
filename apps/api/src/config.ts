@@ -22,8 +22,12 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Background jobs (pg-boss). Off only for e2e, where the database is created after the server starts. */
+  JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   OUTBOUND_CONTACT: z.string().default(''),
-  /** Directory holding downloaded lexicon files (kaikki, Tatoeba, frequency lists) for admin imports. */
   /** Where attached audio is stored (MP3 only). */
   MEDIA_DIR: z.string().default('./data/media'),
   /** Optional provider keys: the matching provider is simply off when empty. */
@@ -31,6 +35,7 @@ const envSchema = z.object({
   FORVO_API_KEY: z.string().default(''),
   /** ffmpeg binary used to convert Ogg/WebM audio to MP3 (iPadOS compatibility). */
   FFMPEG_PATH: z.string().default('ffmpeg'),
+  /** Directory holding downloaded lexicon files (kaikki, Tatoeba, frequency lists) for admin imports. */
   LEXICON_DATA_DIR: z.string().default('./data/lexicon'),
 });
 
