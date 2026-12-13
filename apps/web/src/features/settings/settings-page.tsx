@@ -8,7 +8,13 @@ export function SettingsPage() {
   const tabs = [
     { to: '/settings', label: 'Study & display', end: true },
     { to: '/settings/account', label: 'Account & security' },
-    ...(me.data?.role === 'admin' ? [{ to: '/settings/invites', label: 'Invites' }] : []),
+    { to: '/sources', label: 'Sources & licences' },
+    ...(me.data?.role === 'admin'
+      ? [
+          { to: '/settings/ai', label: 'AI providers' },
+          { to: '/settings/invites', label: 'Invites' },
+        ]
+      : []),
   ];
   return (
     <div>

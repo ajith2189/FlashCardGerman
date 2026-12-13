@@ -1,18 +1,33 @@
 import { Router } from 'express';
-import { notImplemented } from '../../lib/http.js';
+import { createNoteSchema, generateRequestSchema } from '@gvs/shared';
+import { authOf } from '../../auth/middleware.js';
+import { createAiService } from '../ai/service.js';
+import { createLexiconService } from '../lexicon/service.js';
 import type { ModuleFactory } from '../types.js';
+import { createGenerationService } from './service.js';
 
 /**
- * Module "generation". Owner: main (docs/OWNERSHIP.md). The endpoints below are the CONTRACT: paths are fixed,
- * bodies and responses use the schemas in @gvs/shared. Replace each stub with a real handler; add files in this
- * folder freely, but do not change the paths or edit modules/index.ts.
+ * Module "generation" (main agent): dictionary first, then Tatoeba examples, then AI only for gaps.
+ * POST /generation/preview builds a draft with per-field provenance; nothing is saved.
+ * POST /generation/commit saves the (user-edited) draft as a note with its cards.
  */
 export const createGenerationModule: ModuleFactory = (ctx) => {
   const r = Router();
   r.use('/generation', ctx.requireAuth);
+  const generation = createGenerationService(ctx, {
+    lexicon: createLexiconService(ctx.db),
+    ai: createAiService(ctx),
+  });
 
-  r.post('/generation/preview', notImplemented('generation'));
-  r.post('/generation/commit', notImplemented('generation'));
+  r.post('/generation/preview', async (req, res) => {
+    const input = generateRequestSchema.parse(req.body);
+    res.json(await generation.preview(authOf(req).userId, input));
+  });
+
+  r.post('/generation/commit', async (req, res) => {
+    const input = createNoteSchema.parse(req.body);
+    res.status(201).json(await ctx.services.notes.create(authOf(req).userId, input));
+  });
 
   return { name: 'generation', router: r, jobs: [] };
 };

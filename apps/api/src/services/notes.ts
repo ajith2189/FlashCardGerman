@@ -249,6 +249,9 @@ export function createNoteService(db: Db) {
             usageNotes: input.usageNotes ?? null,
             cefrLevel: input.cefrLevel ?? null,
             category: input.category ?? null,
+            cefrEstimated: input.cefrEstimated ?? false,
+            fieldMeta: input.fieldMeta ?? {},
+            sources: input.sources ?? [],
             tags: input.tags,
             lemmaNormalised: lemmaOf(input),
           })
@@ -260,7 +263,10 @@ export function createNoteService(db: Db) {
               noteId,
               german: e.german,
               english: e.english,
-              source: 'user' as const,
+              source: e.source ?? ('user' as const),
+              sourceId: e.sourceId ?? null,
+              author: e.author ?? null,
+              licence: e.licence ?? null,
               position: i,
             })),
           );
@@ -342,7 +348,10 @@ export function createNoteService(db: Db) {
                 noteId: id,
                 german: e.german,
                 english: e.english,
-                source: 'user' as const,
+                source: e.source ?? ('user' as const),
+                sourceId: e.sourceId ?? null,
+                author: e.author ?? null,
+                licence: e.licence ?? null,
                 position: i,
               })),
             );

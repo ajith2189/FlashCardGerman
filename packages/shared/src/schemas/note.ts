@@ -30,6 +30,11 @@ const optionalText = (max: number) =>
 export const exampleInputSchema = z.object({
   german: text(500),
   english: text(500),
+  /** Provenance, kept for attribution (Tatoeba sentences are CC BY). Defaults to "user". */
+  source: z.enum(['tatoeba', 'ai', 'user', 'import']).optional(),
+  sourceId: z.string().max(100).nullable().optional(),
+  author: z.string().max(200).nullable().optional(),
+  licence: z.string().max(100).nullable().optional(),
 });
 export type ExampleInput = z.infer<typeof exampleInputSchema>;
 
@@ -99,6 +104,10 @@ export const createNoteSchema = z
     deckId: z.uuid(),
     ...noteFields,
     originalInput: optionalText(1000).nullable().optional(),
+    /** Set by the generation pipeline: the level came from a frequency estimate, and where each field came from. */
+    cefrEstimated: z.boolean().optional(),
+    fieldMeta: z.record(z.string(), z.unknown()).optional(),
+    sources: z.array(z.unknown()).max(50).optional(),
     /** Also create a German → English card. Defaults to the deck's setting. */
     createReverse: z.boolean().optional(),
   })

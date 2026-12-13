@@ -265,7 +265,8 @@ export function createMediaService(ctx: AppContext, opts: MediaServiceOptions = 
         type: 'image',
         provider: c.provider,
         providerRef: c.providerRef,
-        originalUrl: c.fullUrl,
+        // Openverse originals live on arbitrary hosts: use its thumbnail proxy so the page CSP stays tight.
+        originalUrl: c.provider === 'openverse' ? c.thumbUrl : c.fullUrl,
         storedPath: null,
         mime: null,
         licence: c.licence,

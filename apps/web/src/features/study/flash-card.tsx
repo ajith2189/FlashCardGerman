@@ -26,10 +26,11 @@ function GermanWord({ note, colored }: { note: Note; colored: boolean }) {
 }
 
 function NoteImage({ note }: { note: Note }) {
-  if (!note.imageAssetId) return null;
+  if (!note.imageAssetId || !note.imageUrl) return null;
   return (
     <img
-      src={`/api/media/${encodeURIComponent(note.imageAssetId)}/file`}
+      src={note.imageUrl}
+      referrerPolicy="no-referrer"
       alt=""
       className="mx-auto max-h-48 rounded-xl object-contain sm:max-h-64"
       onError={(e) => (e.currentTarget.hidden = true)}

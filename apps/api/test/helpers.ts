@@ -10,7 +10,7 @@ export function createTestContext() {
   const config = loadConfig();
   const { db, pool } = createDb(config.DATABASE_URL);
   const logger = createLogger(config);
-  const { app } = createApp({ config, db, logger });
+  const { app, ctx } = createApp({ config, db, logger });
   const invites = createInviteService(db);
   let counter = 0;
 
@@ -28,5 +28,5 @@ export function createTestContext() {
     return { agent, id: res.body.id as string, email, password };
   }
 
-  return { app, db, pool, invites, createUser, close: () => pool.end() };
+  return { app, ctx, db, pool, invites, createUser, close: () => pool.end() };
 }

@@ -231,3 +231,15 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
   - **A single agent for everything:** simplest and conflict-free, but slower, because independent streams are built serially.
   - **Agent teams:** rejected. They are experimental, they do not isolate files in worktrees, and teammates are not restored when a session is resumed.
 - **Consequences:** More upfront design work in Wave 1 (contracts), and some duplicated context per worker. In return, streams run in parallel without file conflicts, each branch is reviewable and revertible, and merges are sequential and tested.
+
+## ADR-017: FSRS-6 for now, FSRS-7 later (2026-12-13)
+
+**Status:** accepted (main agent, after Stream A's report). ts-fsrs 6 supports FSRS-7, but FSRS-7 needs a `stabilityFast` value and fractional `scheduledDays`, and the `card` table has neither. The scheduler is pinned to FSRS-6 through a single constant (`SCHEDULER_MODEL` in `packages/study`). Switching later means one migration (`stability_fast double precision not null default 0`, `scheduled_days` to `double precision`), the matching `cardMemorySchema` change and a replay of the review log, which is why reviews are stored as an event log (ADR-011).
+
+## ADR-018: Hotlinked images and the page CSP (2026-12-13)
+
+**Status:** accepted. Unsplash photos must be hotlinked, and Openverse and Wikimedia images are referenced by URL, not stored. The web CSP therefore allows images from exactly three hosts besides `'self'`: `upload.wikimedia.org`, `images.unsplash.com` and `api.openverse.org` (Openverse's thumbnail proxy is stored instead of arbitrary original hosts). Audio is always stored as MP3 on our side. Study cards carry `imageUrl` for the hotlink.
+
+## ADR-019: AI fills gaps only (2026-12-13)
+
+**Status:** accepted. The generation pipeline asks the dictionary first (article, plural, infinitive, principal parts, translations), then Tatoeba for examples, then a frequency list for an estimated level. AI is called only to fill what is still missing (translation, usage note, category, an example) and its output is re-validated with Zod. Any article, plural or infinitive that only the AI supplied is marked "AI" and must be confirmed by the user before saving. If no provider is configured or the daily limit is reached, the draft is dictionary-only and says so. User text is passed to the model as a JSON data field, never inside the instructions. AI results for single words are cached per lemma and prompt version.

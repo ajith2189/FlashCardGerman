@@ -12,6 +12,9 @@ import { DecksPage } from '@/features/decks/decks-page';
 import { DeckPage } from '@/features/decks/deck-page';
 import { AcceptShareLinkPage, SharedDeckPage } from '@/features/decks/shared-pages';
 import { StudyPage } from '@/features/study/study-page';
+import { AddPage } from '@/features/add/add-page';
+import { AiSettings } from '@/features/ai-settings/ai-settings';
+import { AttributionsPage } from '@/features/attributions/attributions-page';
 import { ComingSoon } from '@/features/placeholder/coming-soon';
 
 export const router = createBrowserRouter([
@@ -44,7 +47,8 @@ export const router = createBrowserRouter([
       { path: 'shared/:id', element: <SharedDeckPage /> },
       { path: 'share/:token', element: <AcceptShareLinkPage /> },
       { path: 'study/*', element: <StudyPage /> },
-      { path: 'add', element: <ComingSoon title="Add vocabulary" phase="Phase 2 and 4" /> },
+      { path: 'add', element: <AddPage /> },
+      { path: 'sources', element: <AttributionsPage /> },
       { path: 'stats', element: <ComingSoon title="Statistics" phase="Phase 7" /> },
       {
         path: 'settings',
@@ -52,6 +56,14 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <PreferencesSettings /> },
           { path: 'account', element: <AccountSettings /> },
+          {
+            path: 'ai',
+            element: (
+              <RequireAdmin>
+                <AiSettings />
+              </RequireAdmin>
+            ),
+          },
           {
             path: 'invites',
             element: (

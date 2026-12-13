@@ -100,3 +100,27 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 
 - Wave 2 starts now: Stream A (study, FSRS) and Stream B (lexicon, Tatoeba, AI layer) in parallel, then Stream C (media). Integration follows.
 - Still open from Phase 1: GHCR package visibility, real-iPad QA (Phase 10), route-level code splitting of the web bundle.
+
+## 2026-12-13: Wave 2 and integration done (Phases 3, 4 backend, 5 backend, and the generation pipeline)
+
+**Workers (3 worktrees, merged one at a time, all full suites green after each merge)**
+
+- **Stream A, study:** FSRS scheduler package (`packages/study`: preview, review, replay, study-day and daily-limit helpers, leech detection), study API (queue, idempotent reviews keyed by `clientReviewId` with concurrency tests, undo as an event, late events replayed), and the study screen (flip card, four ratings with predicted intervals, swipe with the user's mapping, keyboard, undo, summary; audio only when a human recording is attached). Pinned to FSRS-6 (ADR-017).
+- **Stream B, lexicon and AI:** streaming, idempotent importers for kaikki.org (both Wiktionary editions), Tatoeba (audio without a licence dropped, CC BY-NC tagged) and frequency lists; dictionary lookup that never invents an article; example search; AI providers (Gemini, Anthropic, OpenAI, Ollama) behind one registry with fallback, per-user daily limit, encrypted write-only keys, and Zod re-validation.
+- **Stream C, media:** audio from Wikimedia Commons, Tatoeba (exact sentence only) and optional Forvo; images from Commons, Openverse and optional Unsplash (hotlink, download tracking); signed candidate ids; licence filtering; MP3 for iPad (ffmpeg conversion, now in the API image); Range-capable file serving restricted to owners and read-only recipients.
+
+**Integration (main agent)**
+
+- Generation pipeline `POST /api/generation/preview` and `/commit`: dictionary first, Tatoeba examples, estimated level from frequency, AI only for gaps, per-field provenance, fields to confirm, duplicate warning, graceful dictionary-only fallback, per-lemma cache (ADR-019).
+- Web: Add vocabulary screen (review the draft, see where every value came from, confirm AI-only facts), media panel (find a human recording, search images, licence always visible), AI provider settings for admins, a Sources and licences page.
+- Study cards show attached images (`imageUrl`); web CSP allows exactly three image hosts (ADR-018).
+- Shared-file changes taken from worker reports: `LEXICON_DATA_DIR`, `MEDIA_DIR`, `UNSPLASH_ACCESS_KEY`, `FORVO_API_KEY`, `FFMPEG_PATH` in config, `.env.example` and compose; ffmpeg in the API image; ESLint and Prettier skip `.claude/worktrees`; contract tests updated.
+- **Tests:** 14 shared, 17 study, 26 web, 205 API; 5 e2e scenarios on Chromium and WebKit iPad, all green.
+
+**Open issues / next**
+
+- **Not verified against real data:** the importers and AI providers only ran on small fixtures and recorded responses. One real import (kaikki German, Tatoeba, a frequency list) with spot checks of `Brot`, `gehen`, `ging`, `anrufen` is still to do; this needs the data files downloaded.
+- Optional `pg_trgm` index for fuzzy lookup (fallback to edit distance exists). `media_asset.source_url` and `author_url` are not stored yet, so Unsplash and Commons credit links are lost on attach.
+- `tatoeba_translation` is keyed by the English sentence id (one German sentence per English one). Sentence search skips split verb forms.
+- Tatoeba example audio is not wired into the Add screen yet (only word audio and images).
+- Wave 3 next: offline/PWA, statistics and recommendations, import/export.

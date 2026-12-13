@@ -21,7 +21,7 @@ import {
   type StudyScheduler,
 } from '@gvs/study';
 import type { Db } from '../../db/client.js';
-import { card, deck, note, noteExample, reviewLog } from '../../db/schema.js';
+import { card, deck, mediaAsset, note, noteExample, reviewLog } from '../../db/schema.js';
 import { HttpError, badRequest, notFound } from '../../lib/errors.js';
 
 type CardRow = typeof card.$inferSelect;
@@ -82,6 +82,7 @@ export function toStudyCard(
   examples: ExampleRow[],
   scheduler: StudyScheduler,
   now: Date,
+  imageUrls: Map<string, string> = new Map(),
 ): StudyCard {
   const memory = memoryOf(row);
   return {
@@ -101,6 +102,7 @@ export function toStudyCard(
       usageNotes: n.usageNotes,
       audioAssetId: n.audioAssetId,
       imageAssetId: n.imageAssetId,
+      imageUrl: n.imageAssetId ? (imageUrls.get(n.imageAssetId) ?? null) : null,
       examples: examples
         .filter((e) => e.noteId === n.id)
         .sort((a, b) => a.position - b.position)
@@ -116,6 +118,19 @@ export function toStudyCard(
 }
 
 export function createStudyService(db: Db, getSettings: (userId: string) => Promise<UserSettings>) {
+  /** Hotlinked images are shown from their source URL (never cached); keyed by media_asset id. */
+  async function imageUrlsFor(notes: NoteRow[]): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(notes.map((n) => n.imageAssetId).filter((v): v is string => Boolean(v))),
+    ];
+    if (ids.length === 0) return new Map();
+    const rows = await db
+      .select({ id: mediaAsset.id, url: mediaAsset.originalUrl })
+      .from(mediaAsset)
+      .where(and(inArray(mediaAsset.id, ids), eq(mediaAsset.type, 'image')));
+    return new Map(rows.flatMap((r) => (r.url ? [[r.id, r.url] as const] : [])));
+  }
+
   async function examplesFor(noteIds: string[]): Promise<ExampleRow[]> {
     if (noteIds.length === 0) return [];
     return db.select().from(noteExample).where(inArray(noteExample.noteId, noteIds));
@@ -218,9 +233,10 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
         })),
       );
       const examples = await examplesFor([...new Set(rows.map((r) => r.noteId))]);
+      const images = await imageUrlsFor(rows.map((r) => r.note));
 
       return {
-        cards: rows.map((r) => toStudyCard(r.card, r.note, examples, scheduler, now)),
+        cards: rows.map((r) => toStudyCard(r.card, r.note, examples, scheduler, now, images)),
         counts: {
           new: Math.min(counts?.new ?? 0, remaining.new),
           learning: counts?.learning ?? 0,
@@ -246,7 +262,14 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           ),
         );
       if (!r) throw notFound('Card');
-      return toStudyCard(r.card, r.note, await examplesFor([r.note.id]), scheduler, now);
+      return toStudyCard(
+        r.card,
+        r.note,
+        await examplesFor([r.note.id]),
+        scheduler,
+        now,
+        await imageUrlsFor([r.note]),
+      );
     },
 
     async submit(userId: string, input: SubmitReview, now = new Date()): Promise<ReviewResult> {

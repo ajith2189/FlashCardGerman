@@ -40,6 +40,8 @@ export const studyCardSchema = z.object({
     usageNotes: z.string().nullable(),
     audioAssetId: z.string().nullable(),
     imageAssetId: z.string().nullable(),
+    /** Hotlink URL of the image (never cached on our side). */
+    imageUrl: z.string().nullable().default(null),
     examples: z.array(
       z.object({
         german: z.string(),

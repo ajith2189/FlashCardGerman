@@ -10,7 +10,7 @@
 		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
 		Cross-Origin-Opener-Policy "same-origin"
 		# Media hosts are added per provider in Phase 5 (Wikimedia, Tatoeba, Unsplash).
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'; worker-src 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://images.unsplash.com https://api.openverse.org; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'; worker-src 'self'"
 		-Server
 	}
 

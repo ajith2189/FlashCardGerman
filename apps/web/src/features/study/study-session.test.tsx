@@ -30,6 +30,7 @@ function makeCard(
       usageNotes: 'Everyday word.',
       audioAssetId: null,
       imageAssetId: null,
+      imageUrl: null,
       examples: [
         {
           german: 'Ich kaufe ein Brot.',
