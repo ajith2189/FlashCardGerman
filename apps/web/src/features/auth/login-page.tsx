@@ -21,8 +21,12 @@ export function LoginPage() {
   });
 
   const onSubmit = form.handleSubmit(async (values: LoginInput) => {
-    await login.mutateAsync(values);
-    navigate(from, { replace: true });
+    try {
+      await login.mutateAsync(values);
+      navigate(from, { replace: true });
+    } catch {
+      // The error is shown from the mutation state below.
+    }
   });
 
   const error =

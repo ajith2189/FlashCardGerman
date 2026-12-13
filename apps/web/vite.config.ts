@@ -13,7 +13,12 @@ export default defineConfig({
     host: true,
     port: 5173,
     // Same-origin API in development (mirrors Caddy in production).
-    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } },
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_PROXY ?? 'http://localhost:3000',
+        changeOrigin: false,
+      },
+    },
   },
   build: { target: 'es2022', sourcemap: true },
   test: {
