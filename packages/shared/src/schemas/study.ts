@@ -1,0 +1,95 @@
+/**
+ * CONTRACT for Stream A (study screen + FSRS) and Wave 3 sync/stats.
+ * Reviews are an event log: the client sends events with a UUIDv7 `clientReviewId`, the server is idempotent
+ * on it and replays events to derive card state (ADR-011). Undo is its own event.
+ */
+import { z } from 'zod';
+import { CARD_DIRECTIONS, CARD_STATES } from '../constants.js';
+import { ratingSchema } from './common.js';
+import { articleSchema, cefrSchema, wordTypeSchema } from './note.js';
+
+/** FSRS memory state of one card, as stored in `card` and exchanged with the client. */
+export const cardMemorySchema = z.object({
+  due: z.string(),
+  stability: z.number(),
+  difficulty: z.number(),
+  scheduledDays: z.number().int(),
+  learningSteps: z.number().int(),
+  reps: z.number().int(),
+  lapses: z.number().int(),
+  state: z.enum(CARD_STATES),
+  lastReview: z.string().nullable(),
+});
+export type CardMemory = z.infer<typeof cardMemorySchema>;
+
+/** What the study screen needs to render one card (front/back decided by `direction`). */
+export const studyCardSchema = z.object({
+  cardId: z.string(),
+  noteId: z.string(),
+  deckId: z.string(),
+  direction: z.enum(CARD_DIRECTIONS),
+  memory: cardMemorySchema,
+  note: z.object({
+    german: z.string(),
+    english: z.string(),
+    article: articleSchema.nullable(),
+    plural: z.string().nullable(),
+    infinitive: z.string().nullable(),
+    wordType: wordTypeSchema,
+    cefrLevel: cefrSchema.nullable(),
+    usageNotes: z.string().nullable(),
+    audioAssetId: z.string().nullable(),
+    imageAssetId: z.string().nullable(),
+    examples: z.array(
+      z.object({
+        german: z.string(),
+        english: z.string(),
+        audioAssetId: z.string().nullable(),
+        licence: z.string().nullable(),
+      }),
+    ),
+  }),
+  /** Predicted next due date per rating, for the buttons ("10 min", "3 d"). */
+  preview: z.record(ratingSchema, z.string()),
+});
+export type StudyCard = z.infer<typeof studyCardSchema>;
+
+export const studyQueueQuerySchema = z.object({
+  deckId: z.uuid().optional(),
+  /** Max cards to return in one batch (the client prefetches a window). */
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const studyQueueSchema = z.object({
+  cards: z.array(studyCardSchema),
+  counts: z.object({ new: z.number().int(), learning: z.number().int(), review: z.number().int() }),
+  /** Remaining allowance today after the user's daily limits. */
+  remaining: z.object({ new: z.number().int(), review: z.number().int() }),
+});
+export type StudyQueue = z.infer<typeof studyQueueSchema>;
+
+export const submitReviewSchema = z.object({
+  clientReviewId: z.uuid(),
+  cardId: z.uuid(),
+  rating: ratingSchema,
+  reviewedAt: z.iso.datetime(),
+  durationMs: z.number().int().min(0).max(3_600_000).optional(),
+  device: z.string().max(60).optional(),
+});
+export type SubmitReview = z.infer<typeof submitReviewSchema>;
+
+export const reviewResultSchema = z.object({
+  reviewId: z.string(),
+  /** True when this clientReviewId had already been applied (idempotent retry). */
+  duplicate: z.boolean(),
+  memory: cardMemorySchema,
+});
+export type ReviewResult = z.infer<typeof reviewResultSchema>;
+
+export const undoReviewSchema = z.object({
+  clientReviewId: z.uuid(),
+  /** The `clientReviewId` of the review to undo. */
+  undoesClientReviewId: z.uuid(),
+  at: z.iso.datetime(),
+});
+export type UndoReview = z.infer<typeof undoReviewSchema>;

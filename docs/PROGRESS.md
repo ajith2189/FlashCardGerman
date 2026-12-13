@@ -65,3 +65,38 @@
 - GHCR packages may default to private visibility. Make them public in the GitHub package settings if hosts should pull without logging in.
 - Real-iPad testing is still pending (Phase 10).
 - **Next: Phase 2, Decks and notes**, which needs the owner's go-ahead.
+
+## 2026-12-13: Wave 1 done (Phase 2 and the contracts for Waves 2–4)
+
+The standing instruction changed after Phase 1: build with parallel worktree workers and continue wave to wave without waiting (MASTER_PROMPT §25, ADR-016). This supersedes "Next: Phase 2 needs the owner's go-ahead" above.
+
+**Phase 2: decks, notes, cards (main agent, no workers)**
+
+- **API:**
+  - Decks (soft delete, unique name per user ignoring case, counts for notes/cards/new/learning/due), the 10 starter decks (created empty), notes with cards (English → German always; German → English when the deck or the request asks for it), reverse-card backfill, search and filters (text, tag, category, level, type, card state, difficulty), pagination, bulk move/tag/suspend/delete, duplicate detection by lemma (article and case ignored; a verb's lemma is its infinitive).
+  - Notes use optimistic concurrency: a stale `version` answers 409 with the current note.
+  - Grammar rules are enforced twice, in the Zod schema and as database CHECK constraints: a noun needs an article; only nouns have article and plural; only verbs have an infinitive; sentences and phrases have none.
+  - Sharing is read-only: by email or by link (token shown once, stored as a SHA-256 hash, expiry, revoke). Recipients see notes and examples but never cards or progress; they can copy a deck, which creates new notes and fresh cards and drops the owner's private media.
+  - Every endpoint answers 404, never 403, for another user's resources; a malformed id is also 404.
+- **Web (iPad-first):** decks list with counts and starter decks, deck page with search, filters, pagination and bulk actions, note editor with type-specific fields and a duplicate warning, share dialog, read-only shared-deck page with copy, share-link landing page.
+- **Tests:** 14 shared, 1 study scaffold, 58 API integration (incl. sharing and cross-user isolation), 4 web unit; e2e 3 scenarios on Chromium and WebKit iPad, all green. Lint, typecheck, format and `pnpm -r build` clean.
+
+**Contracts for later waves (so workers never edit shared files)**
+
+- **Database:** all remaining tables exist in migration `0001` (28 tables in total), split per domain under `apps/api/src/db/schema/`.
+- **Shared schemas and interfaces** in `@gvs/shared`: study, generation (per-field source, confidence and warnings), media, AI providers, sync, stats, imports, boosters; `AiProvider`, `AudioProvider`, `ImageProvider`.
+- **API modules** `study`, `lexicon`, `ai`, `media`, `generation`, `sync`, `stats`, `imports`, `boosters`: every endpoint path is registered behind the right guard and answers 501 until its stream implements it.
+- **Platform:** `AppContext`; `safeFetch` (host allowlist, https only, SSRF guard, revalidated redirects, timeout, size and content-type caps, identifying User-Agent); pg-boss job queue (smoke-tested against Postgres 18) with an in-memory queue for tests; `packages/study` skeleton; e2e ports and database are now overridable so parallel workers do not collide.
+- **Dependencies pre-installed:** `ts-fsrs` (study), `@google/genai`, `@anthropic-ai/sdk`, `openai`, `pg-boss` (API).
+- **Ownership map:** `docs/OWNERSHIP.md`.
+
+**Decisions made during the wave**
+
+- A stale-edit conflict returns the current note in the problem response (`HttpError` gained optional extension members).
+- `pnpm-workspace.yaml` now denies the `protobufjs` install script (pulled in by `@google/genai`). It only sets up optional CLI tooling, and an unreviewed script made `pnpm install` exit non-zero.
+- Link sharing: opening a link only previews; the signed-in recipient must accept it, which creates the read-only share.
+
+**Open issues / next**
+
+- Wave 2 starts now: Stream A (study, FSRS) and Stream B (lexicon, Tatoeba, AI layer) in parallel, then Stream C (media). Integration follows.
+- Still open from Phase 1: GHCR package visibility, real-iPad QA (Phase 10), route-level code splitting of the web bundle.

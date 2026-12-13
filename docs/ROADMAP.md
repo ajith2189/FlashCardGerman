@@ -27,3 +27,7 @@ Each phase ends with: CI green (typecheck, lint, tests, build), the app running 
 | Half of Tatoeba German audio is unlicensed         | Fewer sentences have audio; prefer Commons word audio; never fall back to TTS              |
 | Real iPad behaviour differs from Playwright WebKit | Manual iPad checklist in Phase 10                                                          |
 | Gemini free-tier data use, model retirements       | Settings notice; models configurable                                                       |
+
+---
+
+**Status 2026-12-13:** Phases 0, 1 and 2 are complete. Wave 1 (Phase 2 plus the contracts) is done; Wave 2 (Phases 3, 4 backend, 5 backend) is next. See `docs/PROGRESS.md` and `docs/OWNERSHIP.md`.

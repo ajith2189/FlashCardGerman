@@ -17,6 +17,10 @@ import { createDeckService } from './services/decks.js';
 import { createNoteService } from './services/notes.js';
 import { createSharingService } from './services/sharing.js';
 import type { AppContext } from './context.js';
+import { createMemoryQueue } from './jobs/queue.js';
+import type { JobQueue } from './jobs/queue.js';
+import { moduleFactories } from './modules/index.js';
+import { buildUserAgent, createSafeFetch } from './security/safe-fetch.js';
 import { deckRoutes } from './routes/decks.js';
 import { noteRoutes } from './routes/notes.js';
 import { sharedDeckRoutes } from './routes/shared-decks.js';
@@ -26,7 +30,21 @@ import { meRoutes } from './routes/me.js';
 import { sessionRoutes } from './routes/session.js';
 import { buildOpenApiDocument } from './routes/openapi.js';
 
-export function createApp({ config, db, logger }: { config: Config; db: Db; logger: Logger }) {
+export function createApp({
+  config,
+  db,
+  logger,
+  jobs = createMemoryQueue(),
+  safeFetch = createSafeFetch({
+    userAgent: buildUserAgent(config.APP_NAME, config.OUTBOUND_CONTACT),
+  }),
+}: {
+  config: Config;
+  db: Db;
+  logger: Logger;
+  jobs?: JobQueue;
+  safeFetch?: AppContext['safeFetch'];
+}) {
   const app = express();
   const auth = createAuth(db, config);
   const { requireAuth, requireAdmin } = createAuthGuards(auth);
@@ -81,6 +99,8 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
     requireAuth,
     requireAdmin,
     limiters,
+    safeFetch,
+    jobs,
     services: { invites, settings, accounts, decks, notes, sharing },
   };
 
@@ -104,7 +124,11 @@ export function createApp({ config, db, logger }: { config: Config; db: Db; logg
   app.use('/api', noteRoutes(ctx));
   app.use('/api', sharedDeckRoutes(ctx));
 
+  // Feature modules (study, lexicon, ai, media, ...). Stubs answer 501 until their stream is built.
+  const modules = moduleFactories.map((create) => create(ctx));
+  for (const m of modules) app.use('/api', m.router);
+
   app.use(notFoundHandler);
   app.use(errorHandler(logger));
-  return { app, auth };
+  return { app, auth, ctx, jobDefinitions: modules.flatMap((m) => m.jobs ?? []) };
 }

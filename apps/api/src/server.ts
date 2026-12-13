@@ -3,6 +3,7 @@ import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { createLogger } from './lib/logger.js';
 import { createApp } from './app.js';
+import { createPgBossQueue } from './jobs/queue.js';
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -13,7 +14,10 @@ if (config.RUN_MIGRATIONS) {
   await runMigrations(db);
 }
 
-const { app } = createApp({ config, db, logger });
+const jobs = createPgBossQueue(config.DATABASE_URL, logger);
+const { app, jobDefinitions } = createApp({ config, db, logger, jobs });
+await jobs.start();
+await jobs.register(jobDefinitions);
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, `${config.APP_NAME} API listening`);
 });
@@ -21,6 +25,7 @@ const server = app.listen(config.PORT, () => {
 async function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
   server.close();
+  await jobs.stop();
   await pool.end();
   process.exit(0);
 }

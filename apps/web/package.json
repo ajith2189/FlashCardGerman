@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@gvs/shared": "workspace:*",
+    "@gvs/study": "workspace:*",
     "@hookform/resolvers": "^7.0.15",
     "@tanstack/react-query": "^5.108.7",
     "react": "19.3.1",

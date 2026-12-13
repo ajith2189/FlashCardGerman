@@ -1,0 +1,26 @@
+{
+  "name": "@gvs/study",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure scheduling logic (FSRS) shared by the API and the web app. No I/O.",
+  "exports": {
+    ".": {
+      "@gvs/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gvs/shared": "workspace:*",
+    "ts-fsrs": "6.0.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

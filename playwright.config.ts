@@ -4,8 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
  * End-to-end tests run against the real API + a dedicated Postgres database (gvs_e2e)
  * and the Vite dev server on separate ports, so they never touch development data.
  */
-const API_PORT = 3100;
-const WEB_PORT = 5180;
+// Overridable so parallel worktree workers never collide (docs/OWNERSHIP.md).
+const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5180);
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? 'postgres://gvs:gvs@localhost:5432/gvs_e2e';
 export const WEB_URL = `http://localhost:${WEB_PORT}`;

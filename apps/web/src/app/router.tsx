@@ -11,6 +11,7 @@ import { InvitesPage } from '@/features/admin/invites-page';
 import { DecksPage } from '@/features/decks/decks-page';
 import { DeckPage } from '@/features/decks/deck-page';
 import { AcceptShareLinkPage, SharedDeckPage } from '@/features/decks/shared-pages';
+import { StudyPage } from '@/features/study/study-page';
 import { ComingSoon } from '@/features/placeholder/coming-soon';
 
 export const router = createBrowserRouter([
@@ -42,7 +43,7 @@ export const router = createBrowserRouter([
       { path: 'decks/:id', element: <DeckPage /> },
       { path: 'shared/:id', element: <SharedDeckPage /> },
       { path: 'share/:token', element: <AcceptShareLinkPage /> },
-      { path: 'study', element: <ComingSoon title="Study" phase="Phase 3" /> },
+      { path: 'study/*', element: <StudyPage /> },
       { path: 'add', element: <ComingSoon title="Add vocabulary" phase="Phase 2 and 4" /> },
       { path: 'stats', element: <ComingSoon title="Statistics" phase="Phase 7" /> },
       {
