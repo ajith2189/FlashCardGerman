@@ -22,6 +22,7 @@ Act as a senior full-stack architect, UI/UX designer, React/TypeScript developer
    - you want to change an architecture decision after I approved it,
    - you are truly blocked.
 8. Record every significant decision as a short ADR in `docs/DECISIONS.md` (context, decision, alternatives, consequences).
+9. **Parallel execution.** From Phase 2 onward, work is organised in waves with worktree-isolated subagents. The rules are in section 25.
 
 ### Secrets
 - Never hard-code, log, or commit API keys or passwords.
@@ -480,6 +481,17 @@ Every phase ends with: tests green, the app runs, a `PROGRESS.md` entry, and a c
 | **9 — Learning boosters** | Section 15, in priority order. |
 | **10 — Hardening** | Full end-to-end suite, security review, performance on iPad, accessibility pass, deployment docs tested, `USER_GUIDE.md`, final polish. |
 
+### Wave mapping (see section 25)
+
+| Wave | Content |
+|---|---|
+| **Wave 1** | Phase 2 + contracts |
+| **Wave 2** | Phase 3, Phase 4 backend, Phase 5 backend |
+| **Integration** | generation pipeline, preview UI, media UI |
+| **Wave 3** | Phases 6, 7, 8 |
+| **Wave 4** | Phase 9 |
+| **Wave 5** | Phase 10 |
+
 ---
 
 ## 23. DOCUMENTATION DELIVERABLES
@@ -508,3 +520,38 @@ Every phase ends with: tests green, the app runs, a `PROGRESS.md` entry, and a c
 - [ ] Swipe left = Hard and swipe right = Easy by default (configurable); Previous is a button and never a swipe.
 - [ ] Everything runs on `linux/arm64` and `linux/amd64`.
 - [ ] Commit and push after every phase, with tests green.
+
+---
+
+## 25. PARALLEL EXECUTION WITH WORKTREE-ISOLATED SUBAGENTS
+
+From Phase 2 onward the build runs in waves. The main agent owns shared code and integration; worker subagents build independent streams, each in its own git worktree.
+
+### Protected planning and research data
+- `docs/RESEARCH.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/MASTER_PROMPT.md` and all downloaded or research data files are **read-only for workers**.
+- Only the main agent may change them, and only by **appending new dated entries**. Existing content is never rewritten or deleted.
+- Workers write their notes to `docs/worklogs/<worker-name>.md`. After each wave the main agent copies useful findings into the main docs (append only).
+
+### Tooling
+- `.claude/worktrees/` is git-ignored. `.worktreeinclude` lists the gitignored local config (such as `.env`) that every worktree gets a copy of.
+- `.claude/settings.json` sets `"worktree": { "baseRef": "head" }`, so worker worktrees start from the latest commit. **Always commit and push before spawning workers.**
+- The subagent definition `.claude/agents/feature-worker.md` has `isolation: worktree` and carries the worker rules below.
+- Agent teams are not used.
+- Check the machine with `nproc` and `free -h`. Run **at most 2 workers at a time** unless the owner says otherwise. On a 2-core machine never run more than one full test suite at once.
+
+### Rules for every worker
+- Work only in your own worktree and branch, and only in the folders you own (see `docs/OWNERSHIP.md`).
+- Never edit shared files: database schema and migrations, `packages/shared` (types and Zod schemas), route registration, root config and `package.json`, CI workflows, or the protected docs above. If you need a change there, stop and report exactly what you need.
+- Use your own test database (`app_test_<worker>`) and your own dev-server ports.
+- Before finishing: typecheck, lint and your tests must pass; commit on your branch; write `docs/worklogs/<worker>.md` (what you built, your decisions, open issues, changes needed in shared files).
+- Report back with a short summary.
+
+### Waves
+- **Wave 1 (main agent alone):** build Phase 2. Then define the **contracts** for all later waves so workers never need shared files: all remaining database tables and migrations, shared types and Zod schemas, API route stubs registered in the router, and the provider interfaces (AI, audio, image). Write `docs/OWNERSHIP.md` (the folders each worker stream owns). Tests green, commit, push.
+- **Wave 2 (parallel workers):** Stream A — Phase 3 (study screen and FSRS). Stream B — Phase 4 backend (Wiktionary lexicon import, Tatoeba index, AI provider layer and its settings API). Stream C — Phase 5 backend (audio and image provider adapters with licence handling). With 2 workers, run A and B first, then C.
+- **Integration (main agent alone):** merge the worker branches into `main` one at a time, resolve conflicts, and run the full test suite after each merge. Then build the generation pipeline, the add-vocabulary preview UI, and the media UI. Remove finished worktrees. Commit and push.
+- **Wave 3 (parallel workers, then integrate):** Phase 6 offline/PWA, Phase 7 statistics and recommendations, Phase 8 Anki/CSV import and export.
+- **Wave 4 (parallel workers, then integrate):** Phase 9 learning boosters, split into groups that share no files.
+- **Wave 5 (main agent alone):** Phase 10 hardening. Read-only reviewer subagents run in parallel for security, accessibility and performance; the main agent applies the fixes.
+
+After every wave: update `docs/PROGRESS.md`, copy useful worklog findings into the main docs (append only), commit and push, and continue to the next wave. Stop only if blocked, if a paid service is needed, or if something would delete data.

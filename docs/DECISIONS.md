@@ -218,3 +218,16 @@ All ADRs below were proposed in Phase 0 and **accepted by the owner on 2026-12-1
   - **Cloud option:** an Oracle Cloud Always Free Ampere VM (now 2 OCPU / 12 GB) running the same Compose stack. The managed alternative is Koyeb free (Frankfurt) + Neon free Postgres.
   - **CI:** GitHub Actions running checkout v7, setup-node v7 and pnpm/setup. Postgres runs as a service container. Multi-arch images are built on **native `ubuntu-24.04-arm` runners** where available, otherwise with QEMU, and pushed to GHCR.
   - **Dev:** a Codespaces devcontainer with Compose and Postgres, with Playwright limited to Chromium + WebKit.
+
+---
+
+## ADR-016 — Parallel build with worktree-isolated subagents
+
+_Added 2026-12-13, after Phase 1. Accepted by the owner._
+
+- **Context:** Phases 2–10 contain streams that are largely independent (study/FSRS, lexicon and AI backend, media adapters, offline, statistics, import/export, boosters). Building them one after another is slow. Parallel work needs a way to avoid edit conflicts, and the research and planning documents must not be damaged by concurrent writers. The development machine is small (2 cores), so test-suite load matters too.
+- **Decision:** Work in waves (section 25 of `MASTER_PROMPT.md`). The main agent builds Phase 2 and then defines **contracts** for later waves (all database tables and migrations, shared Zod schemas and types, route stubs, provider interfaces) and writes `docs/OWNERSHIP.md`. Worker subagents (`.claude/agents/feature-worker.md`, `isolation: worktree`) then build one stream each in a separate git worktree and branch, inside folders they own, and never touch shared files. They use their own test database and ports and report needed shared-file changes instead of making them. The main agent merges branches one at a time, running the full tests after each merge, and builds the cross-stream integration. At most 2 workers run at once. The research and planning docs are read-only for workers; only the main agent appends to them.
+- **Alternatives:**
+  - **A single agent for everything:** simplest and conflict-free, but slower, because independent streams are built serially.
+  - **Agent teams:** rejected. They are experimental, they do not isolate files in worktrees, and teammates are not restored when a session is resumed.
+- **Consequences:** More upfront design work in Wave 1 (contracts), and some duplicated context per worker. In return, streams run in parallel without file conflicts, each branch is reviewable and revertible, and merges are sequential and tested.
