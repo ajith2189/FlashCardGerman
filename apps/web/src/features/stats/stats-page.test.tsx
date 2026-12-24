@@ -69,6 +69,27 @@ describe('statistics', () => {
     expect(tile).toHaveTextContent('45 of 50 answers');
   });
 
+  it('shows rest days in a friendly way, and only when the setting is on', async () => {
+    show();
+    const tile = async () => (await screen.findByText('Streak')).parentElement!;
+    expect(await tile()).toHaveTextContent(/longest: 5 days$/);
+    expect(screen.queryByText(/rest day/i)).toBeNull();
+    cleanup();
+    show(
+      statsFixture({
+        streak: { restDayOn: true, restDays: ['2026-12-22'], usedThisWeek: '2026-12-22' },
+      }),
+    );
+    expect(await tile()).toHaveTextContent('longest: 5 days. Rest day used this week: Tuesday.');
+    expect(screen.getByText(/a second missed day in the same week ends the streak/)).toBeVisible();
+    const calendar = chart('Review calendar');
+    expect(within(calendar).getByText('Rest day in your current streak')).toBeVisible();
+    const slider = within(calendar).getByRole('slider');
+    fireEvent.keyDown(slider, { key: 'ArrowUp' });
+    fireEvent.keyDown(slider, { key: 'ArrowUp' });
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('rest day'));
+  });
+
   it('defines the numbers next to them', async () => {
     show();
     expect(await screen.findByText(/New cards and learning steps are left out/)).toBeVisible();

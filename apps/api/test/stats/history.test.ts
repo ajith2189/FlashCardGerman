@@ -13,6 +13,43 @@ import { answersFromLog, type Answer, type LogEvent } from '../../src/modules/st
 
 const TZ = 'Europe/Berlin';
 
+describe('study-day keys around clock changes', () => {
+  /** The definition, asked for every instant: the local date, or the day before while the local hour is too early. */
+  const slowKey = (timeZone: string, start: number) => {
+    const format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+    });
+    return (at: Date) => {
+      const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, +x.value]));
+      const back = p.hour! < start ? 1 : 0;
+      return new Date(Date.UTC(p.year!, p.month! - 1, p.day! - back)).toISOString().slice(0, 10);
+    };
+  };
+  it.each([
+    ['Europe/Berlin', 4],
+    ['America/New_York', 0],
+    ['Australia/Lord_Howe', 2],
+    ['Asia/Kathmandu', 4],
+    ['America/St_Johns', 1],
+    ['Pacific/Kiritimati', 5],
+  ])('%s, day starts at %i', (zone, start) => {
+    const [fast, slow] = [createDayKey(zone, start), slowKey(zone, start)];
+    const wrong: string[] = [];
+    // The weeks around the clock changes of both hemispheres, every 15 minutes.
+    for (const from of ['2026-03-05', '2026-03-26', '2026-10-01', '2026-10-22'])
+      for (let i = 0; i < 96 * 12; i++) {
+        const at = new Date(Date.parse(from) + i * 900_000 + 61_000);
+        if (fast(at) !== slow(at)) wrong.push(at.toISOString());
+      }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('study-day keys', () => {
   it('put an answer before the day-start hour on the previous day', () => {
     const key = createDayKey(TZ, 4);
@@ -67,15 +104,15 @@ describe('streaks', () => {
   const days = (...d: string[]) => new Set(d);
   it('stay alive while today is still open and end after a missed day', () => {
     const s = days('2026-03-27', '2026-03-28', '2026-03-29');
-    expect(streaks(s, '2026-03-29')).toEqual({ current: 3, longest: 3 });
-    expect(streaks(s, '2026-03-30')).toEqual({ current: 3, longest: 3 });
-    expect(streaks(s, '2026-03-31')).toEqual({ current: 0, longest: 3 });
-    expect(streaks(days(), '2026-03-31')).toEqual({ current: 0, longest: 0 });
+    expect(streaks(s, '2026-03-29')).toMatchObject({ current: 3, longest: 3 });
+    expect(streaks(s, '2026-03-30')).toMatchObject({ current: 3, longest: 3 });
+    expect(streaks(s, '2026-03-31')).toMatchObject({ current: 0, longest: 3 });
+    expect(streaks(days(), '2026-03-31')).toMatchObject({ current: 0, longest: 0 });
   });
   it('reports the longest run separately', () => {
     expect(
       streaks(days('2026-01-01', '2026-01-02', '2026-01-03', '2026-01-10'), '2026-01-10'),
-    ).toEqual({ current: 1, longest: 3 });
+    ).toMatchObject({ current: 1, longest: 3 });
   });
 });
 
@@ -155,6 +192,7 @@ const answer = (at: string, over: Partial<Answer> = {}): Answer => ({
   at: new Date(at),
   durationMs: null,
   stateBefore: 'review',
+  stateAfter: 'review',
   ...over,
 });
 
@@ -192,7 +230,7 @@ describe('computeHistory (hand-counted fixture)', () => {
     expect(h.weeks.at(-2)).toMatchObject({ start: '2026-03-23', reviews: 3, retention: null });
     expect(h.retention30).toEqual({ passed: 9, reviews: 11, ratio: null }); // below 20
     expect(h.time).toEqual({ totalMs: 64_000, timedReviews: 2, cappedReviews: 1 });
-    expect(h.streak).toEqual({ current: 1, longest: 1 });
+    expect(h.streak).toMatchObject({ current: 1, longest: 1 });
     expect(h.firstReviewDay).toBe('2026-03-28');
   });
 

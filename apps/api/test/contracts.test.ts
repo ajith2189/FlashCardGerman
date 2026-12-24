@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createMemoryQueue } from '../src/jobs/queue.js';
@@ -7,13 +8,22 @@ import { createTestContext } from './helpers.js';
 const ctx = createTestContext();
 afterAll(() => ctx.close());
 
-describe('module stubs (contract endpoints)', () => {
-  it('answers 401 without a session and 501 for a signed-in user', async () => {
-    const { agent } = await ctx.createUser();
-    for (const [method, path] of [['get', '/api/boosters/weekly-report']] as const) {
-      expect((await request(ctx.app)[method](path).send({})).status, `${path} anonymous`).toBe(401);
-      expect((await agent[method](path).send({})).status, `${path} signed in`).toBe(501);
-    }
+describe('access to module endpoints', () => {
+  it('answers 401 without a session on every booster route', async () => {
+    const id = randomUUID();
+    for (const [method, path] of [
+      ['post', '/api/boosters/results'],
+      ['get', '/api/boosters/cloze'],
+      ['get', `/api/boosters/conjugation/${id}`],
+      ['get', '/api/boosters/leeches'],
+      ['put', `/api/boosters/notes/${id}/memory-hook`],
+      ['post', '/api/boosters/reader/analyse'],
+      ['post', '/api/boosters/reader/entries'],
+      ['post', '/api/boosters/reader/translate'],
+      ['get', '/api/boosters/families'],
+      ['get', '/api/boosters/weekly-report'],
+    ] as const)
+      expect((await request(ctx.app)[method](path).send({})).status, path).toBe(401);
   });
 
   it('keeps provider administration admin-only', async () => {

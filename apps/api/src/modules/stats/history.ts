@@ -32,6 +32,8 @@ export interface Answer {
   durationMs: number | null;
   /** State of the card just before this answer, in chronological order. */
   stateBefore: CardState;
+  /** State right after it; null when the log does not say. */
+  stateAfter: CardState | null;
 }
 
 function byTime(a: LogEvent, b: LogEvent): number {
@@ -92,6 +94,8 @@ export function answersFromLog(
         continue;
       }
       if (!e.rating) continue;
+      const stateBefore = replay ? memory.state : e.stateBefore!;
+      if (replay) memory = scheduler.review(memory, e.rating, e.reviewedAt);
       out.push({
         cardId,
         noteId: e.noteId,
@@ -99,9 +103,9 @@ export function answersFromLog(
         rating: e.rating,
         at: e.reviewedAt,
         durationMs: e.durationMs,
-        stateBefore: replay ? memory.state : e.stateBefore!,
+        stateBefore,
+        stateAfter: replay ? memory.state : e.stateAfter,
       });
-      if (replay) memory = scheduler.review(memory, e.rating, e.reviewedAt);
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime() || (a.cardId < b.cardId ? -1 : 1));

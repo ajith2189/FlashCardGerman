@@ -8,7 +8,7 @@ import { useSettings } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useStats, type Activity, type StatsDetails, type StatsWord } from './api';
 import { TimeChart, type Point } from './chart';
-import { count, dayLong, dayShort, duration, percent, plural } from './format';
+import { count, dayLong, dayShort, duration, percent, plural, restDayText } from './format';
 import { Heatmap } from './heatmap';
 
 export function Overview() {
@@ -22,7 +22,10 @@ export function Overview() {
   if (!stats.data)
     return (
       <Alert tone="danger" className="flex flex-wrap items-center justify-between gap-3">
-        <span>Your statistics could not be loaded. {stats.error?.message}</span>
+        <span>
+          Your statistics could not be loaded.{' '}
+          {stats.error instanceof TypeError ? 'There is no connection.' : stats.error?.message}
+        </span>
         <Button variant="secondary" onClick={() => stats.refetch()} loading={stats.isFetching}>
           Try again
         </Button>
@@ -78,7 +81,9 @@ function Figures({ data }: { data: StatsDetails }) {
           <Tile
             label="Streak"
             value={plural(summary.streakDays, 'day')}
-            note={`longest: ${plural(summary.longestStreakDays, 'day')}`}
+            note={[`longest: ${plural(summary.longestStreakDays, 'day')}`, restDayText(data.streak)]
+              .filter(Boolean)
+              .join('. ')}
           />
           <Tile
             label="Retention, 30 days"
@@ -104,7 +109,7 @@ function Figures({ data }: { data: StatsDetails }) {
             <h2 id="year" className="text-xl font-semibold">
               Past year
             </h2>
-            <Heatmap days={data.days} />
+            <Heatmap days={data.days} restDays={data.streak.restDays} />
           </section>
           <History data={data} />
           <section aria-labelledby="words" className="space-y-4">
@@ -147,6 +152,13 @@ function Figures({ data }: { data: StatsDetails }) {
           out. A study day starts at {String(data.dayStartHour).padStart(2, '0')}:00 (
           {data.timeZone}); after a change of either setting, past days are regrouped too.
         </p>
+        {data.streak.restDayOn && (
+          <p>
+            Your streak may skip one day in every week from Monday to Sunday. Such a rest day is not
+            counted as a study day, and a second missed day in the same week ends the streak. Today
+            stays open until it is over. The setting applies to your whole history.
+          </p>
+        )}
         <p>
           {data.time.timedReviews < data.totalReviews &&
             `${count(data.totalReviews - data.time.timedReviews)} of ${count(data.totalReviews)} answers have no recorded time and are missing from the study time. `}

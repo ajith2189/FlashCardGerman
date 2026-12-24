@@ -1,11 +1,7 @@
 /** Test data only: a consistent StatsDetails with 365 days ending on 24 December 2026. */
 import type { DayStats, StatsDetails } from './api';
+import { addDays } from './format';
 
-const addDays = (key: string, n: number) => {
-  const d = new Date(`${key}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 export const TODAY = '2026-12-24';
 const none = {
   reviews: 0,
@@ -94,6 +90,8 @@ export function statsFixture(over: Partial<StatsDetails> = {}): StatsDetails {
       matureDays: 21,
       answerCapMs: 60_000,
     },
+    streak: { restDayOn: false, restDays: [], usedThisWeek: null },
+    learnedWords: 2,
     ...over,
   };
 }

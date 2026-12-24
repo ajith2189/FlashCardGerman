@@ -42,6 +42,7 @@ export async function forgetLocalUser(opts: { accountDeleted?: boolean } = {}): 
   engine = null;
   await current.flush();
   current.stop();
+  if (opts.accountDeleted) localStorage.removeItem(`gvs.weekly-report-hidden.${current.userId}`);
   await purgeUser(current.userId, { keepUnsent: !opts.accountDeleted });
 }
 

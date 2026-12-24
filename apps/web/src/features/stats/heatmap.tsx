@@ -16,7 +16,7 @@ const shade = (level: number, levels: number) =>
     : `color-mix(in oklab, var(--accent) ${SHADES[SHADES.length - 1 - (levels - level)]}%, var(--surface))`;
 
 /** One square per study day of the last year; columns are weeks from Monday to Sunday. */
-export function Heatmap({ days }: { days: DayStats[] }) {
+export function Heatmap({ days, restDays }: { days: DayStats[]; restDays: string[] }) {
   const [ref, width] = useWidth<HTMLDivElement>(760);
   const [selected, setSelected] = useState(days.length - 1);
   const first = days[0];
@@ -37,9 +37,15 @@ export function Heatmap({ days }: { days: DayStats[] }) {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
   }, [cell]);
 
+  const rested = new Set(restDays);
   const describe = (d: DayStats) => ({
     label: dayLong(d.date),
-    text: d.reviews === 0 ? 'no reviews' : plural(d.reviews, 'review'),
+    text:
+      d.reviews > 0
+        ? plural(d.reviews, 'review')
+        : rested.has(d.date)
+          ? 'rest day, your streak went on'
+          : 'no reviews',
   });
   const day = days[selected];
   const pick = (e: PointerEvent<HTMLDivElement>) => {
@@ -104,8 +110,14 @@ export function Heatmap({ days }: { days: DayStats[] }) {
                   height={cell - GAP}
                   rx={2}
                   style={{ fill: shade(levelOf(d.reviews), steps.length) }}
-                  className={i === selected ? 'stroke-text' : undefined}
-                  strokeWidth={i === selected ? 1.5 : 0}
+                  className={
+                    i === selected
+                      ? 'stroke-text'
+                      : rested.has(d.date)
+                        ? 'stroke-accent'
+                        : undefined
+                  }
+                  strokeWidth={i === selected || rested.has(d.date) ? 1.5 : 0}
                 />
               ))}
             </svg>
@@ -123,6 +135,12 @@ export function Heatmap({ days }: { days: DayStats[] }) {
             {i === 0 ? 'None' : rangeLabel(i === 1 ? 1 : steps[i - 2]! + 1, s)}
           </li>
         ))}
+        {rested.size > 0 && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm border-2 border-accent" />
+            Rest day in your current streak
+          </li>
+        )}
       </ul>
     </ChartCard>
   );

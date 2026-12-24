@@ -7,7 +7,7 @@ import {
   statsSummarySchema,
   type Rating,
   type UserSettings,
-  statsDetailsSchema,
+  statsPageSchema,
 } from '@gvs/shared';
 import { studyDayEnd, studyDayStart } from '@gvs/study';
 import { card, note, reviewLog, userSettings } from '../../src/db/schema.js';
@@ -84,7 +84,7 @@ describe('GET /api/stats/*', () => {
     expect(summary.status).toBe(200);
     const s = statsSummarySchema.parse(summary.body);
     expect(s).toMatchObject({ streakDays: 0, reviewsToday: 0, totalCards: 0, retention: null });
-    const d = statsDetailsSchema.parse((await u.agent.get('/api/stats/details')).body);
+    const d = statsPageSchema.parse((await u.agent.get('/api/stats/details')).body);
     expect(d.firstReviewDay).toBeNull();
     expect(d.summary).toEqual(s);
   });
@@ -242,7 +242,7 @@ describe('figures are reproducible from review_log', () => {
       if (rnd() < 0.12) await undo(u, id, at);
       t += (0.5 + rnd() * 9) * 3600_000;
     }
-    const d = statsDetailsSchema.parse(await stats.details(u.id, NOW));
+    const d = statsPageSchema.parse(await stats.details(u.id, NOW));
 
     // 1. SQL: the study day is the local wall-clock time minus four hours.
     const { rows } = await ctx.db.execute<{
