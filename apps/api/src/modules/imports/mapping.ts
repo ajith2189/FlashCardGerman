@@ -68,7 +68,7 @@ const NAMES: [keyof FieldMap, RegExp][] = [
     'english',
     /english|englisch|translation|übersetzung|meaning|bedeutung|definition|^en$|^back$|rückseite/,
   ],
-  ['german', /german|deutsch|wort|word|vocab|vokabel|lemma|^de$|^front$|vorderseite/],
+  ['german', /german|deutsch|^wort$|^word$|vocab|vokabel|lemma|^de$|^front$|vorderseite/],
 ];
 
 /** A first guess from the field names only. The user sees and confirms it in the preview. */
@@ -133,7 +133,8 @@ export function suggestAnkiMapping(types: readonly SourceType[]): AnkiMapping {
 
 export function suggestCsvMapping(firstRow: readonly string[]): CsvImportMapping {
   const found = suggestFields(firstRow, CSV_FIELDS);
-  const hasHeader = found.german !== undefined || found.english !== undefined;
+  // Both names are needed: a first row such as "Wort,word" must not be dropped as a header.
+  const hasHeader = found.german !== undefined && found.english !== undefined;
   const map = withEssentials(hasHeader ? found : {}, Math.max(2, firstRow.length))!;
   return { ...map, hasHeader };
 }
