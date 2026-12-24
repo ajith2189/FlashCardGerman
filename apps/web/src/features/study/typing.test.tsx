@@ -287,4 +287,34 @@ describe('on-screen keyboard', () => {
     expect(scrollNeeded({ top: 100, bottom: 160 }, visible)).toBe(0);
     expect(scrollNeeded({ top: -50, bottom: 10 }, visible)).toBe(-66);
   });
+
+  it('scrolls only when the room for it is on the page, and again when the keyboard grows', async () => {
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 768, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    // A frame that comes before React has drawn: the order that a fast device can have.
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0));
+    const room: (string | undefined)[] = [];
+    vi.stubGlobal('scrollBy', () => {
+      room.push(document.querySelector<HTMLElement>('div[aria-hidden][style]')?.style.height);
+    });
+    try {
+      setup([makeCard()]);
+      const field = screen.getByRole('textbox');
+      expect(field).toHaveFocus();
+      vi.spyOn(field.closest('form')!, 'getBoundingClientRect').mockReturnValue({
+        top: 600,
+        bottom: 660,
+      } as DOMRect);
+      const open = (height: number) => {
+        viewport.height = window.innerHeight - height;
+        viewport.dispatchEvent(new Event('resize'));
+      };
+      open(300);
+      await waitFor(() => expect(room).toEqual(['300px']));
+      open(350);
+      await waitFor(() => expect(room).toEqual(['300px', '350px']));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
