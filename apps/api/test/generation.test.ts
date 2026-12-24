@@ -115,6 +115,32 @@ describe('buildDraft (pure)', () => {
     expect(d.needsConfirmation).toEqual(expect.arrayContaining(['article', 'plural']));
   });
 
+  it('two words with the same spelling: the user confirms the article, unless it was typed', async () => {
+    const line = (tag: string, en: string) =>
+      JSON.stringify({
+        word: 'Prüfsee',
+        pos: 'noun',
+        lang_code: 'de',
+        senses: [{ glosses: [en], tags: [tag] }],
+      });
+    await importKaikki(t.db, {
+      edition: 'en',
+      source: [line('masculine', 'lake'), line('feminine', 'sea')],
+    });
+    const draft = async (input: string) => {
+      const [entry, ...otherEntries] = (await lexicon.lookup(input)).entries;
+      return buildDraft({ ...base, input, entry: entry!, otherEntries });
+    };
+    const open = await draft('Prüfsee');
+    expect(open.needsConfirmation).toContain('article');
+    expect(open.fields.article!.warnings.join()).toMatch(
+      /“der Prüfsee” \(lake\)|“die Prüfsee” \(sea\)/,
+    );
+    const typed = await draft('die Prüfsee');
+    expect(typed).toMatchObject({ article: 'die', english: 'sea' });
+    expect(typed.needsConfirmation).not.toContain('article');
+  });
+
   it('never invents an article: without data the noun needs one from the user', () => {
     const d = buildDraft({
       ...base,

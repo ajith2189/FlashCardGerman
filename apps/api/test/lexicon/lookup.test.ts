@@ -56,6 +56,28 @@ describe('lookup', () => {
     expect(wrong.entries[0]!.articleMatchesInput).toBe(false);
   });
 
+  it('puts the reading first that was typed: capitals, article, and words before surnames', async () => {
+    const line = (word: string, pos: string, gloss: string, tags: string[] = []) =>
+      JSON.stringify({ word, pos, lang_code: 'de', tags, senses: [{ glosses: [gloss] }] });
+    await importKaikki(t.db, {
+      edition: 'de',
+      source: [
+        line('Testsee', 'name', 'Familienname'),
+        line('Testsee', 'noun', 'Gewässer', ['masculine']),
+        line('Testsee', 'noun', 'Meer', ['feminine']),
+        line('testgehen', 'verb', 'sich bewegen'),
+        line('Testgehen', 'noun', 'Fortbewegung', ['neuter']),
+      ],
+    });
+    const first = async (q: string) => (await service.lookup(q)).entries[0]!;
+    expect((await first('testgehen')).pos).toBe('verb');
+    expect((await first('Testgehen')).pos).toBe('noun');
+    expect((await first('das testgehen')).pos).toBe('noun');
+    expect((await first('Testsee')).pos).toBe('noun');
+    expect((await first('der Testsee')).article).toBe('der');
+    expect((await first('die Testsee')).article).toBe('die');
+  });
+
   it('resolves an inflected form to its lemma (ging, gingen, Brote)', async () => {
     for (const q of ['ging', 'gingen', 'geht']) {
       const r = await service.lookup(q);

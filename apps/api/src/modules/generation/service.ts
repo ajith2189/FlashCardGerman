@@ -87,6 +87,8 @@ export interface DraftParts {
   input: string;
   inputType: 'word' | 'phrase' | 'sentence';
   entry: LookupEntry | null;
+  /** Other dictionary entries for the same input. */
+  otherEntries?: LookupEntry[];
   sentences: SentenceItem[];
   frequencyBand: number | null;
   ai: AiSuggestion | null;
@@ -141,6 +143,20 @@ export function buildDraft(p: DraftParts): GenerationDraft {
             : [],
         );
         if (mismatch) needs.add('article');
+        // "der See" and "die See" are two words. Unless the article was typed, nobody but the user knows which.
+        const others = new Map(
+          (p.otherEntries ?? [])
+            .filter((o) => o.pos === 'noun' && o.lemma === e.lemma && o.article)
+            .filter((o) => o.article !== e.article)
+            .map((o) => [`${o.article} ${o.lemma}`, o.glossesEn[0] ?? o.glossesDe[0]]),
+        );
+        if (others.size > 0 && e.articleMatchesInput !== true) {
+          needs.add('article');
+          for (const [word, meaning] of others)
+            fields.article.warnings.push(
+              `There is also “${word}”${meaning ? ` (${meaning})` : ''}. To add that word, type it with its article.`,
+            );
+        }
       }
       if (e.plurals[0]) {
         plural = e.plurals[0];
@@ -386,11 +402,13 @@ export function createGenerationService(
       const inputType = req.inputType ?? detectInputType(input);
 
       let entry: LookupEntry | null = null;
+      let otherEntries: LookupEntry[] = [];
       let sentences: SentenceItem[] = [];
       let band: number | null = null;
       if (inputType === 'word') {
         const looked = await deps.lexicon.lookup(input);
         entry = looked.entries[0] ?? null;
+        otherEntries = looked.entries.slice(1);
         const lemma = entry?.lemma ?? stripArticle(input);
         if (entry)
           sentences = (await deps.lexicon.sentences({ lemma: entry.lemma, limit: 3, offset: 0 }))
@@ -414,6 +432,7 @@ export function createGenerationService(
         input,
         inputType,
         entry,
+        otherEntries,
         sentences,
         frequencyBand: band,
         ai: s.ai,

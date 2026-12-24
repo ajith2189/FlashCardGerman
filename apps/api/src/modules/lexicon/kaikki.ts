@@ -166,11 +166,16 @@ function genderOf(raw: RawEntry, senses: RawSense[]): Article | null {
   return null;
 }
 
-function roleOf(tags: string[]): PrincipalRole | null {
+function roleOf(tags: string[], isNoun: boolean): PrincipalRole | null {
   const t = new Set(tags);
   if (t.has('participle-2') || (t.has('participle') && t.has('past'))) return 'participle2';
-  if (t.has('plural') && ![...CASE_TAGS].some((c) => t.has(c))) return 'plural';
-  if (t.has('genitive') && !t.has('plural')) return 'genitive';
+  if (isNoun && t.has('plural') && ![...CASE_TAGS].some((c) => t.has(c))) return 'plural';
+  if (isNoun && t.has('genitive') && !t.has('plural')) return 'genitive';
+  if (isNoun || t.has(UNCLEAR_PERSON)) return null;
+  // "anruft" is the word order of a subordinate clause, "besserer" an inflected comparative.
+  if (t.has('subordinate-clause') || t.has('nominative') || [...CASE_TAGS].some((c) => t.has(c)))
+    return null;
+  if (tags.some((x) => x.startsWith('subjunctive')) && !t.has('indicative')) return null;
   if (t.has('past') && ![...PERSON_TAGS].some((p) => t.has(p)) && !t.has('participle'))
     return 'preterite';
   if (t.has('present') && t.has('singular') && t.has('third-person')) return 'present3sg';
@@ -179,6 +184,74 @@ function roleOf(tags: string[]): PrincipalRole | null {
   if (t.has('positive')) return 'positive';
   if (t.has('infinitive-zu')) return 'infinitive-zu';
   return null;
+}
+
+/** At least one of these says that a form is the same word, only inflected. */
+const INFLECTION_TAGS = new Set([
+  ...['nominative', 'genitive', 'dative', 'accusative', 'singular', 'plural'],
+  ...['first-person', 'second-person', 'third-person', 'indicative', 'imperative', 'infinitive'],
+  ...['present', 'past', 'preterite', 'perfect', 'participle', 'participle-2', 'infinitive-zu'],
+  ...['subjunctive', 'subjunctive-i', 'subjunctive-ii', 'gerund'],
+  ...['positive', 'comparative', 'superlative', 'predicative'],
+]);
+/** Our own tag: a personal form whose mood is not in the data. It is good for finding the word, not for a verb table. */
+const UNCLEAR_PERSON = 'unclear-person';
+const PERSONS: Record<string, string[]> = {
+  ich: ['first-person', 'singular'],
+  du: ['second-person', 'singular'],
+  'er/sie/es': ['third-person', 'singular'],
+  wir: ['first-person', 'plural'],
+  ihr: ['second-person', 'plural'],
+  sie: ['third-person', 'plural'],
+};
+/** The table of "ihr" also lists "dich" and "es". Pages such as "euch" say themselves whose form they are. */
+const PERSONAL_PRONOUNS = new Set(['ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'Sie']);
+
+/**
+ * The tables contain more than forms: abbreviations, the male or female counterpart ("Bruder" for "Schwester"),
+ * whole phrases ("wir würden gegangen sein") and forms written with a pronoun or an article ("ich gehe", "die Bands").
+ * Returns the bare form of this word, or null.
+ */
+export function cleanForm(
+  lemma: string,
+  pos: string,
+  raw: { form: string; tags: string[] },
+): { form: string; tags: string[] } | null {
+  let tags = raw.tags;
+  if (!tags.some((t) => INFLECTION_TAGS.has(t)) || tags.includes('abbreviation')) return null;
+  if (pos === 'pron' && PERSONAL_PRONOUNS.has(lemma)) return null;
+  let form = raw.form;
+  if (lemma.includes(' ')) return { form, tags };
+  if (pos === 'verb') {
+    if (tags.includes('honorific')) return null; // "gehen Sie!"
+    form = form.replace(/\s*!$/, '');
+    const pronoun = /^(ich|du|er\/sie\/es|wir|ihr|sie)\s+/.exec(form);
+    if (pronoun) {
+      form = form.slice(pronoun[0].length);
+      // Some tables do not say which column is the indicative ("er freut") and which the subjunctive ("er freue").
+      tags = tags.includes('indicative')
+        ? uniq([...tags, ...PERSONS[pronoun[1]!]!])
+        : [...tags, UNCLEAR_PERSON];
+    }
+    if (/^\p{Lu}/u.test(form)) return null; // a heading of the table
+    const words = form.split(' ').filter((w) => !/^(mich|dich|sich|uns|euch)$/.test(w));
+    form = words.join(' ');
+    // Two words are one form only if the second is the separated prefix: "rufe an".
+    const separated = words.length === 2 && lemma.length > words[1]!.length + 2;
+    if (words.length > 1 && !(separated && lemma.startsWith(words[1]!))) return null;
+  } else {
+    form = form.replace(/^(?:d(?:er|ie|as|en|em|es)|(?:k?ein)(?:e[rnms]?)?)\s+/, '');
+    if (/\s/.test(form) && !/^am \S+$/.test(form)) return null;
+  }
+  return form ? { form, tags } : null;
+}
+
+/** "call , to call up , to phone" and "call ( on )" are lists and spacing left over from the page. */
+export function cleanTranslation(word: string, pos: string): string[] {
+  const text = cleanText(word).replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+  return (/\s,/.test(text) ? text.split(/\s*,\s+/) : [text])
+    .map((w) => (pos === 'verb' ? w.replace(/^to\s+/, '') : w).trim())
+    .filter(Boolean);
 }
 
 export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResult {
@@ -204,13 +277,12 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
 
   // Inflected-form entries ("ging" is a form of "gehen"): they feed dictionary_form, not dictionary_entry.
   const formOfTargets = senses.flatMap((s) =>
-    [...objects<{ word?: unknown }>(s.form_of), ...objects<{ word?: unknown }>(s.alt_of)]
+    [...objects<{ word?: unknown }>(s.form_of), ...altOf(s)]
       .map((f) => (typeof f.word === 'string' ? cleanText(f.word) : ''))
       .filter(Boolean),
   );
   const allSensesAreFormOf =
-    senses.length > 0 &&
-    senses.every((s) => objects(s.form_of).length > 0 || objects(s.alt_of).length > 0);
+    senses.length > 0 && senses.every((s) => objects(s.form_of).length > 0 || altOf(s).length > 0);
   if (allSensesAreFormOf || (strings(raw.tags).includes('form-of') && formOfTargets.length > 0)) {
     const tags = uniq([...strings(raw.tags), ...senses.flatMap((s) => strings(s.tags))]).filter(
       (t) => t !== 'form-of',
@@ -228,12 +300,14 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
       tags: strings(f.tags),
     }))
     .filter((f) => f.form && f.form !== '-' && f.form !== '—' && f.form !== '–');
-  const auxiliaries = uniq(
-    rawForms.filter((f) => f.tags.includes('auxiliary')).map((f) => f.form),
-  ).filter((a) => a === 'haben' || a === 'sein');
-  const usable = rawForms.filter(
-    (f) => !f.tags.some((t) => META_FORM_TAGS.has(t)) && !f.tags.includes('auxiliary'),
+  const isAuxiliary = (f: { tags: string[] }) =>
+    f.tags.includes('auxiliary') || f.tags.includes('auxiliary verb');
+  const auxiliaries = uniq(rawForms.filter(isAuxiliary).map((f) => f.form)).filter(
+    (a) => a === 'haben' || a === 'sein',
   );
+  const usable = rawForms
+    .filter((f) => !f.tags.some((t) => META_FORM_TAGS.has(t)) && !isAuxiliary(f))
+    .flatMap((f) => cleanForm(lemma, pos, f) ?? []);
 
   const formMap = new Map<string, ParsedForm>();
   for (const f of usable) {
@@ -252,10 +326,11 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
     else formMap.set(norm, { form: text, formNormalised: norm, tags: uniq(f.tags) });
   }
 
+  const isNoun = pos === 'noun' || pos === 'name';
   const principal: PrincipalForm[] = [];
   const seenPrincipal = new Set<string>();
   for (const f of usable) {
-    const role = roleOf(f.tags);
+    const role = roleOf(f.tags, isNoun);
     if (!role) continue;
     const key = `${role}:${f.form}`;
     if (seenPrincipal.has(key)) continue;
@@ -264,7 +339,6 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
   }
   const plurals = uniq(principal.filter((p) => p.role === 'plural').map((p) => p.form));
 
-  const isNoun = pos === 'noun' || pos === 'name';
   const article = isNoun ? genderOf(raw, senses) : null;
 
   // ---- verb properties, only when the data says so ---------------------------------------------------
@@ -326,7 +400,7 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
           .filter(
             (t) => typeof t.sense_index === 'string' && sameSenseIndex(t.sense_index, s.index!),
           )
-          .map((t) => cleanText(t.word as string));
+          .flatMap((t) => cleanTranslation(t.word as string, pos));
         if (tr.length > 0) out.translations = uniq(tr).slice(0, 8);
       }
       return out;
@@ -336,7 +410,7 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
     const unlinked = uniq(
       enTranslations
         .filter((t) => typeof t.sense_index !== 'string' || !t.sense_index)
-        .map((t) => cleanText(t.word as string)),
+        .flatMap((t) => cleanTranslation(t.word as string, pos)),
     ).filter((w) => !linked.has(w));
     // Translations without a sense index stay unlinked rather than being attached to a guessed sense.
     if (unlinked.length > 0)
@@ -387,6 +461,10 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
     forms: [...formMap.values()],
   };
 }
+
+/** "AM" stands for "Allgemeinmedizin", but it is not a form of it. */
+const altOf = (s: RawSense) =>
+  strings(s.tags).includes('abbreviation') ? [] : objects<{ word?: unknown }>(s.alt_of);
 
 function sameSenseIndex(a: string, b: string): boolean {
   const parts = (s: string) => s.split(/[,\s]+/).filter(Boolean);

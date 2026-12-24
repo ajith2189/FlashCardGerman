@@ -75,6 +75,85 @@ describe('kaikki parser', () => {
     ]);
   });
 
+  describe('real pages of the German Wiktionary', () => {
+    const parse = (word: string, pos: string, forms: [string, string[]][], more: object = {}) => {
+      const r = parseKaikkiLine(
+        JSON.stringify({
+          word,
+          pos,
+          lang_code: 'de',
+          forms: forms.map(([form, tags]) => ({ form, tags })),
+          senses: [{ glosses: ['x'], sense_index: '1' }],
+          ...more,
+        }),
+        'de',
+      );
+      if (r.kind !== 'entry') throw new Error(r.kind);
+      return { ...r.entry, table: r.forms.map((f) => f.form) };
+    };
+
+    it('counterparts and abbreviations are other words, not forms', () => {
+      const schwester = parse('Schwester', 'noun', [
+        ['S.', ['abbreviation']],
+        ['Bruder', ['masculine']],
+        ['Schwesterchen', ['diminutive']],
+        ['Schwestern', ['nominative', 'plural']],
+      ]);
+      expect(schwester.table).toEqual(['Schwestern']);
+      expect(parse('Band', 'noun', [['Bde.', ['abbreviation', 'plural']]]).plurals).toEqual([]);
+      expect(parse('Band', 'name', [['die Bands', ['nominative', 'plural']]]).plurals).toEqual([
+        'Bands',
+      ]);
+    });
+
+    it('verb tables give bare forms with their person, and no phrases', () => {
+      const v = parse('anrufen', 'verb', [
+        ['ruft an!', ['imperative', 'plural']],
+        ['rufen Sie an!', ['imperative', 'honorific']],
+        ['ich rufe an', ['present', 'indicative', 'main-clause']],
+        ['er/sie/es ruft an', ['present', 'indicative', 'main-clause']],
+        ['er/sie/es rufe an', ['present', 'subjunctive-i', 'main-clause']],
+        ['wir haben angerufen', ['perfect', 'plural']],
+        ['angerufen', ['participle-2', 'perfect']],
+        ['Höflichkeitsform', ['imperative', 'present']],
+        ['zu gehender', ['participle', 'gerundive']],
+        ['haben', ['auxiliary verb']],
+      ]);
+      expect(v.table).toEqual(['ruft an', 'rufe an', 'angerufen']);
+      expect(v.plurals).toEqual([]);
+      expect(v.auxiliary).toBe('haben');
+      expect(v.forms.map((f) => [f.role, f.form])).toEqual([
+        ['present3sg', 'ruft an'],
+        ['participle2', 'angerufen'],
+      ]);
+      expect(parse('freuen', 'verb', [['ich freue mich', ['present']]]).table).toEqual(['freue']);
+      // Without a mood in the data, "er freue" must not be taken for the third person.
+      expect(parse('freuen', 'verb', [['er/sie/es freue sich', ['present']]]).forms).toEqual([]);
+      expect(parse('freuen', 'verb', [['du freutest dich', ['past']]]).forms).toEqual([]);
+    });
+
+    it('adjectives lose the article, personal pronouns their mixed table', () => {
+      expect(
+        parse('schön', 'adj', [
+          ['am schönsten', ['superlative']],
+          ['der schöne', ['nominative', 'weak']],
+          ['er ist schön', ['predicative']],
+        ]).table,
+      ).toEqual(['schönsten', 'schöne']);
+      expect(parse('ihr', 'pron', [['dich', ['accusative', 'singular']]]).table).toEqual([]);
+    });
+
+    it('translations are separate words without stray spaces', () => {
+      const v = parse('anrufen', 'verb', [], {
+        translations: [
+          { lang_code: 'en', word: 'call , to call ( on ), to phone', sense_index: '1' },
+          { lang_code: 'en', word: 'give a ring', sense_index: '1' },
+        ],
+      });
+      expect(v.senses[0]!.translations).toEqual(['call', 'call (on)', 'phone', 'give a ring']);
+    });
+  });
+
   it('never invents a gender: no tag or conflicting tags give null', () => {
     const none = parseKaikkiLine(
       JSON.stringify({ word: 'X', pos: 'noun', lang_code: 'de', senses: [{ glosses: ['x'] }] }),

@@ -117,6 +117,9 @@ export function levenshtein(a: string, b: string, max: number): number {
   return prev[b.length]!;
 }
 
+/** The first line that is a meaning. "As a copulative verb:" is only a heading for the lines below it. */
+const meaning = (s: EntrySense) => s.glosses.filter((g) => !g.endsWith(':')).slice(0, 1);
+
 const isLetters = (s: string) => /^\p{L}+$/u.test(s);
 
 export function createLexiconService(db: Db) {
@@ -140,11 +143,9 @@ export function createLexiconService(db: Db) {
     const senses = row.senses as EntrySense[];
     const german = row.source === 'de-wiktionary';
     const glossesEn = [
-      ...new Set(senses.flatMap((s) => (german ? (s.translations ?? []) : s.glosses.slice(0, 1)))),
+      ...new Set(senses.flatMap((s) => (german ? (s.translations ?? []) : meaning(s)))),
     ].slice(0, 12);
-    const glossesDe = german
-      ? [...new Set(senses.flatMap((s) => s.glosses.slice(0, 1)))].slice(0, 12)
-      : [];
+    const glossesDe = german ? [...new Set(senses.flatMap(meaning))].slice(0, 12) : [];
     const missing: string[] = [];
     if (row.pos === 'noun') {
       if (!row.article) missing.push('article');
@@ -192,19 +193,32 @@ export function createLexiconService(db: Db) {
     };
   }
 
-  const sortEntries = (rows: EntryRow[]) =>
-    [...rows].sort(
+  /** Best reading first: the article that was typed, then the same capitals, then ordinary words before surnames. */
+  const sortEntries = (
+    rows: EntryRow[],
+    typed: { word: string; article: Article | null },
+    written: (r: EntryRow) => string = (r) => r.lemma,
+  ) => {
+    const rank = (r: EntryRow) =>
+      (typed.article && !(r.pos === 'noun' && r.article === typed.article) ? 4 : 0) +
+      (written(r) === typed.word ? 0 : 2) +
+      (r.pos === 'name' ? 1 : 0);
+    return [...rows].sort(
       (a, b) =>
+        rank(a) - rank(b) ||
         (a.source === b.source ? 0 : a.source === 'en-wiktionary' ? -1 : 1) ||
         a.pos.localeCompare(b.pos) ||
-        a.lemma.localeCompare(b.lemma, 'de'),
+        a.lemma.localeCompare(b.lemma, 'de') ||
+        a.id.localeCompare(b.id),
     );
+  };
 
   return {
     async lookup(rawQuery: string): Promise<LookupResult> {
       const query = cleanText(rawQuery);
       const m = ARTICLE_RE.exec(query);
       const inputArticle = m ? (m[1]!.toLowerCase() as Article) : null;
+      const typed = { word: m ? query.slice(m[0].length) : query, article: inputArticle };
       const normalised = normalizeLemma(query);
       const empty = { query, normalised, inputArticle, entries: [] as LookupEntry[] };
       if (!normalised) return empty;
@@ -217,7 +231,7 @@ export function createLexiconService(db: Db) {
       if (exact.length > 0) {
         return {
           ...empty,
-          entries: sortEntries(exact).map((r) =>
+          entries: sortEntries(exact, typed).map((r) =>
             toEntry(r, { type: 'lemma', form: null, formTags: [], similarity: null }, inputArticle),
           ),
         };
@@ -231,7 +245,11 @@ export function createLexiconService(db: Db) {
         .limit(MAX_ENTRIES * 2);
       if (viaForm.length > 0) {
         const byId = new Map(viaForm.map((r) => [r.entry.id, r]));
-        const rows = sortEntries([...byId.values()].map((r) => r.entry)).slice(0, MAX_ENTRIES);
+        const rows = sortEntries(
+          [...byId.values()].map((r) => r.entry),
+          typed,
+          (r) => byId.get(r.id)!.form,
+        ).slice(0, MAX_ENTRIES);
         return {
           ...empty,
           entries: rows.map((r) => {
