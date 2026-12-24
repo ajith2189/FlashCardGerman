@@ -8,7 +8,7 @@
  * It never logs URLs with query strings, headers or bodies (they may carry API keys).
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { HttpError } from '../lib/errors.js';
 
 export interface SafeFetchOptions {
@@ -56,32 +56,35 @@ const hostAllowed = (host: string, allowed: string[]) =>
     a.startsWith('*.') ? host.endsWith(a.slice(1)) && host.length > a.length - 1 : host === a,
   );
 
+const PRIVATE = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const)
+  PRIVATE.addSubnet(net, bits, 'ipv4');
+for (const [net, bits] of [
+  ['::', 96], // unspecified, loopback and the old IPv4-compatible form
+  ['64:ff9b::', 96], // NAT64: the last 32 bits are an IPv4 address
+  ['64:ff9b:1::', 48],
+  ['2002::', 16], // 6to4 contains an IPv4 address, too
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const)
+  PRIVATE.addSubnet(net, bits, 'ipv6');
+
+/** Every way to write an address counts; BlockList also checks IPv4 addresses mapped into IPv6 (::ffff:7f00:1). */
 export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
-    return (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224
-    );
-  }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith('::ffff:')) return isPrivateAddress(v6.slice(7));
-  return (
-    v6 === '::1' ||
-    v6 === '::' ||
-    v6.startsWith('fc') ||
-    v6.startsWith('fd') ||
-    v6.startsWith('fe8') ||
-    v6.startsWith('fe9') ||
-    v6.startsWith('fea') ||
-    v6.startsWith('feb')
-  );
+  const family = isIP(ip);
+  return family === 0 || PRIVATE.check(ip, family === 4 ? 'ipv4' : 'ipv6');
 }
 
 async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {

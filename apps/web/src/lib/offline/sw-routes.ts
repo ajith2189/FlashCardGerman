@@ -77,8 +77,11 @@ export async function handleMe(d: WorkerDeps, request: Request): Promise<Respons
       });
       await d.announce(me.id);
     } else if (res.status === 401) {
+      // Expired, or signed out from another device: the words must not stay readable here. Unsent answers are kept.
+      const userId = (await d.readIdentity())?.me?.id;
       await d.clearIdentity();
       await d.announce(null);
+      if (userId) await d.purgeUser(userId, { keepUnsent: true });
     }
     return res;
   };
@@ -126,8 +129,8 @@ export async function handleSignOut(d: WorkerDeps, request: Request): Promise<Re
   };
   try {
     const res = await d.fetch(request);
-    if (res.ok || res.status === 401) await forget(false);
-    else if (isUnreachable(res)) await forget(true);
+    // Any other answer (too many requests, server error) means that the session still exists: it is ended later.
+    await forget(!(res.ok || res.status === 401));
     return res;
   } catch {
     await forget(true);

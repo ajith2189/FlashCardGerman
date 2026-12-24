@@ -137,6 +137,12 @@ describe('safeFetch', () => {
   it('classifies private addresses', () => {
     for (const ip of [
       '127.0.0.1',
+      '::ffff:7f00:1',
+      '64:ff9b::7f00:1',
+      '2002:7f00:1::',
+      'fe90::1',
+      '198.18.0.1',
+      'not an address',
       '10.1.2.3',
       '172.16.0.1',
       '192.168.1.1',

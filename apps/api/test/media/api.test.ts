@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   mediaAsset,
   note,
@@ -24,6 +24,8 @@ beforeAll(async () => {
   process.env.FFMPEG_PATH = FAKE_FFMPEG;
   delete process.env.FORVO_API_KEY;
   fs.chmodSync(FAKE_FFMPEG, 0o755);
+  // Another test file may have left sentences with the same text in the shared database.
+  await t.db.execute(sql`truncate tatoeba_sentence cascade`);
   await t.db.insert(tatoebaSentence).values([
     { id: 9001, text: 'Das Brot ist frisch.', author: 'tester', wordCount: 4 },
     { id: 9002, text: 'Ohne Lizenz hier.', author: 'tester', wordCount: 3 },

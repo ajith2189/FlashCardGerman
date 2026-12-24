@@ -265,6 +265,23 @@ describe('anki packages', () => {
     );
   });
 
+  it('stops many small entries that are a bomb together', async () => {
+    const pictures = Object.fromEntries(
+      Array.from({ length: 6 }, (_, i) => [String(i), new Uint8Array(7 * MB)]),
+    );
+    const file = path.join(dir, 'many.zip');
+    await writeFile(file, zipSync(pictures, { level: 9 }));
+    const archive = await PackageArchive.open(file, DEFAULT_LIMITS);
+    try {
+      const all = async () => {
+        for (const name of Object.keys(pictures)) await archive.readBuffer(name, { max: 10 * MB });
+      };
+      await expect(all()).rejects.toThrow(/too large when unpacked/);
+    } finally {
+      await archive.close();
+    }
+  });
+
   it('stops zstd bombs, which look harmless to the zip layer', async () => {
     const inner = zlib.zstdCompressSync(Buffer.alloc(300 * MB));
     const bomb = zipSync({ meta: Buffer.from([8, 3]), 'collection.anki21b': inner }, { level: 0 });

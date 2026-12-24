@@ -21,6 +21,9 @@ export interface StoredProvider {
 
 type Row = typeof providerConfig.$inferSelect;
 
+/** For a provider that was never set up. An administrator can change it or switch the limit off. */
+const DEFAULT_DAILY_LIMIT = 100;
+
 /** Persistence of provider_config. Keys are AES-256-GCM encrypted at rest and write-only through the API. */
 export function createProviderConfigStore(db: Db, encryptionKey: string) {
   const defaults = (provider: AiProviderId): StoredProvider => ({
@@ -29,7 +32,7 @@ export function createProviderConfigStore(db: Db, encryptionKey: string) {
     baseUrl: null,
     enabled: false,
     priority: DEFAULT_PRIORITY[provider],
-    dailyLimitPerUser: null,
+    dailyLimitPerUser: DEFAULT_DAILY_LIMIT,
     hasKey: false,
     apiKey: null,
   });

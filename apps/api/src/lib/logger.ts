@@ -49,6 +49,15 @@ export function serializeError(err: unknown): unknown {
   };
 }
 
+/** Method and path only: the query can hold search words, and the path of a share link holds its secret. */
+export function serializeRequest(req: { id?: unknown; method?: string; url?: string }) {
+  return {
+    id: req.id,
+    method: req.method,
+    url: req.url?.replace(/\?.*$/s, '').replace(/(\/share-links\/)[^/]+/, '$1[token]'),
+  };
+}
+
 /** Every logger uses these, so that no error reaches the log with a user's words in it. */
 export const errorLogging: Pick<LoggerOptions, 'serializers' | 'hooks'> = {
   serializers: { err: serializeError },

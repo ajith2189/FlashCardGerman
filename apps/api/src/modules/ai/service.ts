@@ -16,7 +16,7 @@ import { AnthropicProvider } from './providers/anthropic.js';
 import { GeminiProvider } from './providers/gemini.js';
 import { OllamaProvider } from './providers/ollama.js';
 import { OpenAiProvider } from './providers/openai.js';
-import { countUsageToday, recordUsage } from './usage.js';
+import { countUsageToday, recordUnusable, recordUsage } from './usage.js';
 
 export type AiContext = Pick<AppContext, 'db' | 'config' | 'logger' | 'safeFetch'>;
 
@@ -53,6 +53,9 @@ export interface GenerateResult<T> {
   /** Providers that were tried before this one (failures, limits). Safe to log. */
   attempts: AiAttempt[];
 }
+
+/** Requests being answered right now, per user and provider. Shared by all instances; the API is one process. */
+const inFlight = new Map<string, number>();
 
 export function createAiService(ctx: AiContext, deps: AiServiceDeps = {}) {
   const store = createProviderConfigStore(ctx.db, ctx.config.ENCRYPTION_KEY);
@@ -124,74 +127,94 @@ export function createAiService(ctx: AiContext, deps: AiServiceDeps = {}) {
     async generate<T>(params: GenerateParams<T>): Promise<GenerateResult<T>> {
       const chain = await candidates();
       if (chain.length === 0) throw new AiNotConfiguredError();
-      const used = await countUsageToday(ctx.db, params.userId, now());
       const attempts: AiAttempt[] = [];
       let lastMessage = 'No AI provider could answer.';
 
       for (const cfg of chain) {
-        if (cfg.dailyLimitPerUser !== null && (used[cfg.provider] ?? 0) >= cfg.dailyLimitPerUser) {
-          attempts.push({ provider: cfg.provider, outcome: 'limit' });
-          continue;
-        }
-        let provider: AiProvider & { generate: ProviderFactoryGenerate };
+        // Reserve first, count afterwards: requests sent at the same moment see each other and cannot all pass.
+        const slot = `${params.userId}:${cfg.provider}`;
+        const running = (inFlight.get(slot) ?? 0) + 1;
+        inFlight.set(slot, running);
+        const release = () => {
+          const left = (inFlight.get(slot) ?? 1) - 1;
+          if (left > 0) inFlight.set(slot, left);
+          else inFlight.delete(slot);
+        };
         try {
-          provider = factory(cfg) as typeof provider;
-        } catch (err) {
-          const e =
-            err instanceof AiProviderError
-              ? err
-              : new AiProviderError(cfg.provider, 'bad_request', 'Provider is misconfigured.');
-          attempts.push({ provider: cfg.provider, outcome: e.kind });
-          lastMessage = e.message;
-          continue;
-        }
-        for (let retry = 0; retry < 2; retry++) {
+          const used = (await countUsageToday(ctx.db, params.userId, now()))[cfg.provider] ?? 0;
+          if (cfg.dailyLimitPerUser !== null && used + running > cfg.dailyLimitPerUser) {
+            attempts.push({ provider: cfg.provider, outcome: 'limit' });
+            continue;
+          }
+          let provider: AiProvider & { generate: ProviderFactoryGenerate };
           try {
-            const res = await provider.generate({
-              system: params.system,
-              prompt: params.prompt,
-              schema: params.schema,
-              signal: params.signal,
-            });
-            const usage = (res as ProviderResult<T>).usage;
-            await recordUsage(ctx.db, {
-              userId: params.userId,
-              jobId: params.jobId,
-              provider: cfg.provider,
-              model: res.model,
-              tokensIn: usage?.input ?? null,
-              tokensOut: usage?.output ?? null,
-              now: now(),
-            });
-            return {
-              data: res.data,
-              provider: cfg.provider,
-              model: res.model,
-              tokens: res.tokens ?? null,
-              tokensIn: usage?.input ?? null,
-              tokensOut: usage?.output ?? null,
-              attempts,
-            };
+            provider = factory(cfg) as typeof provider;
           } catch (err) {
             const e =
               err instanceof AiProviderError
                 ? err
-                : new AiProviderError(cfg.provider, 'unavailable', `${cfg.provider} failed.`);
-            lastMessage = e.message;
-            if (e.kind === 'aborted' || params.signal?.aborted) {
-              attempts.push({ provider: cfg.provider, outcome: 'aborted' });
-              throw new AiGenerationFailedError(attempts, 'The request was cancelled.');
-            }
-            // One short retry for a transient outage, then fall back to the next provider.
-            if (e.kind === 'unavailable' && retry === 0) {
-              await sleep(500 + Math.floor(Math.random() * 500));
-              continue;
-            }
-            // Only the kind is logged: never the message of a failing request body, never a key.
-            ctx.logger.warn({ provider: cfg.provider, kind: e.kind }, 'ai provider failed');
+                : new AiProviderError(cfg.provider, 'bad_request', 'Provider is misconfigured.');
             attempts.push({ provider: cfg.provider, outcome: e.kind });
-            break;
+            lastMessage = e.message;
+            continue;
           }
+          for (let retry = 0; retry < 2; retry++) {
+            try {
+              const res = await provider.generate({
+                system: params.system,
+                prompt: params.prompt,
+                schema: params.schema,
+                signal: params.signal,
+              });
+              const usage = (res as ProviderResult<T>).usage;
+              await recordUsage(ctx.db, {
+                userId: params.userId,
+                jobId: params.jobId,
+                provider: cfg.provider,
+                model: res.model,
+                tokensIn: usage?.input ?? null,
+                tokensOut: usage?.output ?? null,
+                now: now(),
+              });
+              return {
+                data: res.data,
+                provider: cfg.provider,
+                model: res.model,
+                tokens: res.tokens ?? null,
+                tokensIn: usage?.input ?? null,
+                tokensOut: usage?.output ?? null,
+                attempts,
+              };
+            } catch (err) {
+              const e =
+                err instanceof AiProviderError
+                  ? err
+                  : new AiProviderError(cfg.provider, 'unavailable', `${cfg.provider} failed.`);
+              lastMessage = e.message;
+              if (e.kind === 'aborted' || params.signal?.aborted) {
+                attempts.push({ provider: cfg.provider, outcome: 'aborted' });
+                throw new AiGenerationFailedError(attempts, 'The request was cancelled.');
+              }
+              // One short retry for a transient outage, then fall back to the next provider.
+              if (e.kind === 'unavailable' && retry === 0) {
+                await sleep(500 + Math.floor(Math.random() * 500));
+                continue;
+              }
+              // Only the kind is logged: never the message of a failing request body, never a key.
+              ctx.logger.warn({ provider: cfg.provider, kind: e.kind }, 'ai provider failed');
+              if (e.kind === 'invalid_output')
+                await recordUnusable(ctx.db, {
+                  userId: params.userId,
+                  provider: cfg.provider,
+                  model: cfg.model,
+                  now: now(),
+                });
+              attempts.push({ provider: cfg.provider, outcome: e.kind });
+              break;
+            }
+          }
+        } finally {
+          release();
         }
       }
       if (attempts.length > 0 && attempts.every((a) => a.outcome === 'limit'))

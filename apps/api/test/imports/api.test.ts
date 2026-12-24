@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { and, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync, zipSync } from 'fflate';
 import request from 'supertest';
@@ -508,6 +509,19 @@ describe('failures, retries and concurrency', () => {
     vi.spyOn(queue, 'enqueue').mockRejectedValueOnce(new Error('down'));
     expect((await upload(user, 'csv', CSV)).status).toBe(500);
     expect((await user.agent.get('/api/imports')).body).toEqual([]);
+  });
+
+  it('limits analysed files that wait, and accepts no compressed request bodies', async () => {
+    for (let i = 0; i < 5; i++) await staged(user, 'csv', Buffer.from(CSV));
+    const refused = await upload(user, 'csv', CSV);
+    expect(refused.status).toBe(429);
+    expect(refused.body.detail).toMatch(/Import or discard one/);
+    const packed = await user.agent
+      .post('/api/imports?type=csv&filename=a.csv')
+      .set('Content-Type', 'application/octet-stream')
+      .set('Content-Encoding', 'gzip')
+      .send(gzipSync(Buffer.alloc(1024 * 1024, 97)));
+    expect(packed.status).toBe(415);
   });
 
   it('limits running imports per user', async () => {

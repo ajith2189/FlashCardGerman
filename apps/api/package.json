@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --conditions=@gvs/source --env-file-if-exists=../../.env src/db/migrate-cli.ts",
-    "seed:admin": "tsx --conditions=@gvs/source --env-file-if-exists=../../.env src/cli/seed-admin.ts"
+    "seed:admin": "tsx --conditions=@gvs/source --env-file-if-exists=../../.env src/cli/seed-admin.ts",
+    "reset:password": "tsx --conditions=@gvs/source --env-file-if-exists=../../.env src/cli/reset-password.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

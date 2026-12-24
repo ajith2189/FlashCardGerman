@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { generationJob } from '../../db/schema.js';
 
@@ -8,9 +8,9 @@ export function startOfUtcDay(now: Date): Date {
 }
 
 /**
- * Successful AI generations of one user today, per provider. This is counted from generation_job rows
- * (status = succeeded, provider_used set), so the same rows serve the daily limit, the usage endpoint and cost
- * reporting. Failed attempts never use up the limit.
+ * AI answers of one user today, per provider: rows of generation_job with provider_used set. The same rows serve the
+ * daily limit, the usage endpoint and cost reporting. An unusable answer counts too, because the provider charges for
+ * it; an attempt without any answer (outage, wrong key) does not.
  */
 export async function countUsageToday(
   db: Db,
@@ -23,7 +23,7 @@ export async function countUsageToday(
     .where(
       and(
         eq(generationJob.userId, userId),
-        eq(generationJob.status, 'succeeded'),
+        inArray(generationJob.status, ['succeeded', 'failed']),
         isNotNull(generationJob.providerUsed),
         gte(generationJob.createdAt, startOfUtcDay(now)),
       ),
@@ -67,5 +67,21 @@ export async function recordUsage(
     input: 'ai:generate',
     ...values,
     createdAt: now,
+  });
+}
+
+/** An answer that was paid for but could not be used. The caller's own job row stays as it is. */
+export async function recordUnusable(
+  db: Db,
+  r: { userId: string; provider: string; model: string; now: Date },
+): Promise<void> {
+  await db.insert(generationJob).values({
+    userId: r.userId,
+    input: 'ai:generate',
+    status: 'failed',
+    providerUsed: r.provider,
+    model: r.model,
+    createdAt: r.now,
+    finishedAt: r.now,
   });
 }

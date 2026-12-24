@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { account, invite, user } from '../src/db/schema.js';
+import { resetPassword } from '../src/services/reset-password.js';
 import { createTestContext } from './helpers.js';
 
 const ctx = createTestContext();
@@ -245,5 +246,21 @@ describe('security middleware', () => {
     expect(res.status).toBe(400);
     expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
     expect(res.body.errors[0].path).toBe('desiredRetention');
+  });
+});
+
+describe('forgotten password (command on the server)', () => {
+  it('sets a new password, ends every session, and leaves other accounts alone', async () => {
+    const anna = await ctx.createUser();
+    const ben = await ctx.createUser();
+    const password = await resetPassword(ctx.db, ` ${anna.email.toUpperCase()} `);
+    expect(password).toMatch(/^[\w-]{16}$/);
+    expect((await anna.agent.get('/api/me')).status).toBe(401);
+    expect((await ben.agent.get('/api/me')).status).toBe(200);
+    const signIn = (p: string) =>
+      request(ctx.app).post('/api/session').send({ email: anna.email, password: p });
+    expect((await signIn(anna.password)).status).toBe(401);
+    expect((await signIn(password!)).status).toBe(200);
+    expect(await resetPassword(ctx.db, 'nobody@example.com')).toBeNull();
   });
 });

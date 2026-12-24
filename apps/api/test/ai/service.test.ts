@@ -113,7 +113,7 @@ describe('provider registry and fallback', () => {
     });
     expect(await service.usage(id)).toEqual({
       today: 1,
-      limit: null,
+      limit: 200,
       byProvider: { anthropic: 1 },
     });
   });
@@ -239,6 +239,41 @@ describe('per-user daily limit', () => {
     clock = new Date('2026-12-14T00:05:00Z'); // next UTC day
     expect((await service.generate(params(alice.id))).provider).toBe('gemini');
     expect((await service.usage(alice.id)).today).toBe(1);
+  });
+
+  it('requests sent at the same moment cannot pass the limit together', async () => {
+    const { service, calls } = make({});
+    await enable(service, 'gemini', { dailyLimitPerUser: 3 });
+    const { id } = await t.createUser();
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () => service.generate(params(id))),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled').length).toBeLessThanOrEqual(3);
+    expect(calls.length).toBeLessThanOrEqual(3);
+    // Nothing stays reserved: the rest of the allowance can still be used, and not more.
+    for (let i = calls.length; i < 3; i++) await service.generate(params(id));
+    await expect(service.generate(params(id))).rejects.toBeInstanceOf(AiLimitExceededError);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('counts an unusable answer, which costs money, but not an outage', async () => {
+    const fail = (kind: 'invalid_output' | 'unavailable') => () => {
+      throw new AiProviderError('gemini', kind, 'x');
+    };
+    const { id } = await t.createUser();
+    const outage = make({ gemini: fail('unavailable') });
+    await enable(outage.service, 'gemini', { dailyLimitPerUser: 1 });
+    await expect(outage.service.generate(params(id))).rejects.toThrow();
+    const unusable = make({ gemini: fail('invalid_output') });
+    await expect(unusable.service.generate(params(id))).rejects.toThrow();
+    await expect(unusable.service.generate(params(id))).rejects.toBeInstanceOf(
+      AiLimitExceededError,
+    );
+  });
+
+  it('a provider that was never set up has a limit', async () => {
+    const { service } = make({});
+    expect((await service.store.get('gemini')).dailyLimitPerUser).toBe(100);
   });
 
   it('treats a limit of 0 as "no generations" and null as unlimited', async () => {

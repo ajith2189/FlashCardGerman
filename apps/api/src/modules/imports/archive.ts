@@ -35,19 +35,34 @@ type ReadLimits = Pick<
 /** Where decompressed data goes. */
 type Sink = (chunk: Uint8Array) => void | Promise<void>;
 
+/** Shared by all entries of a package. */
+interface Budget {
+  left: number;
+  used: number;
+  /** Size of the package file. */
+  packed: number;
+}
+
 /** Counts one decompression layer. */
 class Meter {
   private out = 0;
   constructor(
     private readonly max: number,
     private readonly limits: ReadLimits,
-    private readonly budget: { left: number },
+    private readonly budget: Budget,
   ) {}
   /** `input` is the number of compressed bytes really consumed so far. */
   add(bytes: number, input: number) {
     this.out += bytes;
     this.budget.left -= bytes;
+    this.budget.used += bytes;
     if (this.out > this.max || this.budget.left < 0) throw tooLarge();
+    // Many small entries, each below the floor, are the same bomb as one large entry.
+    if (
+      this.budget.used > this.limits.ratioFloorBytes &&
+      this.budget.used / this.budget.packed > this.limits.maxRatio
+    )
+      throw tooLarge();
     if (
       this.out > this.limits.ratioFloorBytes &&
       this.out / Math.max(1, input) > this.limits.maxRatio
@@ -116,20 +131,26 @@ class ZstdStage {
 }
 
 export class PackageArchive {
-  private readonly budget: { left: number };
+  private readonly budget: Budget;
 
   private constructor(
     private readonly file: FileHandle,
     private readonly entries: Map<string, Entry>,
     private readonly limits: ReadLimits,
+    packed: number,
   ) {
-    this.budget = { left: limits.maxTotalBytes };
+    this.budget = { left: limits.maxTotalBytes, used: 0, packed };
   }
 
   static async open(path: string, limits: ReadLimits): Promise<PackageArchive> {
     const file = await fs.open(path, 'r');
     try {
-      return new PackageArchive(file, await readDirectory(file, limits), limits);
+      return new PackageArchive(
+        file,
+        await readDirectory(file, limits),
+        limits,
+        (await file.stat()).size,
+      );
     } catch (err) {
       await file.close();
       throw err;

@@ -30,13 +30,52 @@ cp .env.example .env
 #   ENCRYPTION_KEY      openssl rand -base64 32   (keep it safe: it decrypts stored provider API keys)
 docker compose pull            # or: docker compose up -d --build   (build locally)
 docker compose up -d
+# The first account. `read -rs` keeps the password out of the shell history.
+read -rsp 'Password (at least 10 characters): ' ADMIN_PASSWORD; export ADMIN_PASSWORD; echo
 docker compose exec -e ADMIN_EMAIL=you@example.com -e ADMIN_NAME="You" \
-  -e ADMIN_PASSWORD='a long passphrase' api node dist/cli/seed-admin.js
+  -e ADMIN_PASSWORD api node dist/cli/seed-admin.js
+unset ADMIN_PASSWORD
 ```
 
 Open `https://SITE_ADDRESS`, sign in, and create invites under **Settings → Invites**.
 
 **HTTPS:** Caddy obtains certificates automatically when `SITE_ADDRESS` is a public DNS name pointing at the host, with ports 80/443 reachable. With `SITE_ADDRESS=localhost` it uses its own local CA. That is fine for testing, but an iPad will not trust it, and iOS needs a trusted certificate to install the PWA.
+
+**Optional keys** in `.env`: `UNSPLASH_ACCESS_KEY` and `FORVO_API_KEY` switch on further picture and audio sources. `API_MEMORY` (default `1536m`) limits the memory of the API, so that a large import cannot take it from Postgres.
+
+**What the containers may do:** the API runs without root and without any Linux capability. The database and the backup container are on an internal network without internet access, and no port of theirs is published.
+
+## Dictionary data
+
+Without a dictionary, articles, plurals and verb forms have to be typed by hand. Put the files into `./data/lexicon` on the host. The API sees that folder read-only. Load them in this order; every step can be repeated.
+
+```bash
+mkdir -p data/lexicon && cd data/lexicon
+curl -LO https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz                    # 2.9 GB, English meanings
+curl -L -o de-wiktionary.jsonl.gz https://kaikki.org/dewiktionary/raw-wiktextract-data.jsonl.gz   # 0.3 GB
+t=https://downloads.tatoeba.org/exports/per_language
+curl -LO $t/deu/deu-eng_links.tsv.bz2 -LO $t/deu/deu_sentences_detailed.tsv.bz2 \
+  -LO $t/deu/deu_sentences_with_audio.tsv.bz2 -LO $t/eng/eng_sentences_detailed.tsv.bz2
+cd ../..
+
+run() { docker compose exec -w /app/data/lexicon api node "/app/dist/cli/$1.js" "${@:2}"; }
+run import-kaikki --edition en raw-wiktextract-data.jsonl.gz
+run import-kaikki --edition de de-wiktionary.jsonl.gz
+run import-tatoeba --links deu-eng_links.tsv.bz2 --sentences deu_sentences_detailed.tsv.bz2 \
+  --english eng_sentences_detailed.tsv.bz2 --audio deu_sentences_with_audio.tsv.bz2
+```
+
+For estimated levels and "very common words" in the reader, download a German corpus from the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download/deu) (CC BY 4.0), unpack its `*-words.txt` into the same folder and run `run import-frequency --source leipzig-NAME --lemmatise FILE-words.txt`.
+
+The files can be deleted afterwards.
+
+## Forgotten password
+
+The app sends no e-mail. Somebody with access to the server can set a new random password, which also signs the account out everywhere:
+
+```bash
+docker compose exec api node dist/cli/reset-password.js friend@example.com
+```
 
 ## Backups and restore
 
@@ -44,6 +83,8 @@ There are two kinds:
 
 - **Daily, automatic:** the `backup` container writes the database to `./backups/{daily,weekly,monthly}/` as `.sql.gz` files. It does not include stored media (recordings and imported pictures).
 - **Full, on demand:** `deploy/backup.sh` writes the database and the stored media to `./backups/manual/<time>/` and checks that both files can be read. Run it before every update, and regularly from cron, for example `0 3 * * 0 cd /path/to/FlashCardGerman && deploy/backup.sh`. Old folders are not deleted automatically.
+
+The backup folder holds everything your friends have stored, so keep it closed to other users of the machine: `chmod 700 backups`.
 
 Copy backups off the device, for example with `rclone` or `rsync` to another machine. Keep `.env` safe as well, but separately: without `ENCRYPTION_KEY` the stored AI provider keys cannot be read.
 

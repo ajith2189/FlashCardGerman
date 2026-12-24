@@ -70,11 +70,12 @@ describe('GET /api/me', () => {
     expect(t.state.identity).toMatchObject({ me: { id: 'b' }, settings: null });
   });
 
-  it('locks the app when the session has ended', async () => {
+  it('locks the app when the session has ended, and keeps only unsent answers', async () => {
     const t = setup(known('a'), status(401));
     expect((await handleMe(t.deps, request('/api/me'))).status).toBe(401);
     expect(t.state.identity).toBeNull();
-    expect(t.log.some((l) => l.startsWith('purge'))).toBe(false); // unsent answers wait for the user
+    // Also after "sign out everywhere" on another device: the words must not stay readable here.
+    expect(t.log).toEqual(['fetch /api/me', 'announce null', 'purge a keepUnsent=true']);
   });
 });
 
@@ -121,10 +122,14 @@ describe('end of a session', () => {
     expect(t.state.identity).toBeNull();
   });
 
-  it('keeps everything when the server refuses the sign-out', async () => {
-    const t = setup(known('a'), status(403));
-    await handleSignOut(t.deps, signOut());
-    expect(t.state.identity).toMatchObject({ me: { id: 'a' } });
+  it('delivers the sign-out later when the server refuses it, instead of leaving the session open', async () => {
+    for (const code of [403, 429, 500]) {
+      const t = setup(known('a'), status(code));
+      await handleSignOut(t.deps, signOut());
+      expect(t.state.identity).toMatchObject({ me: null, signOutPending: true });
+      expect(t.log).toContain('purge a keepUnsent=true');
+      expect((await handleMe(t.deps, request('/api/me'))).status).toBe(401);
+    }
   });
 
   it('covers account deletion and "sign out everywhere"', async () => {

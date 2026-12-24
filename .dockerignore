@@ -2,9 +2,10 @@
 **/dist
 **/coverage
 .git
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
+**/data
 playwright-report
 test-results
 docs

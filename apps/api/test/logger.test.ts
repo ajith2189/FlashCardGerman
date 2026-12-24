@@ -1,7 +1,11 @@
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, describe, expect, it } from 'vitest';
-import { errorLogging } from '../src/lib/logger.js';
+import { EventEmitter } from 'node:events';
+import express from 'express';
+import request from 'supertest';
+import { errorLogging, serializeRequest } from '../src/lib/logger.js';
+import { concurrencyLimit, createRateLimiters } from '../src/security/rate-limit.js';
 import { createTestContext } from './helpers.js';
 
 /** The same error, logged in every way the code could do it. */
@@ -13,6 +17,47 @@ const logged = (err: unknown) => {
   logger.error(err);
   return out;
 };
+
+describe('requests in the log', () => {
+  it('leaves out searches and the secret of a share link', () => {
+    expect(serializeRequest({ id: 1, method: 'GET', url: '/api/notes?q=geheim' })).toEqual({
+      id: 1,
+      method: 'GET',
+      url: '/api/notes',
+    });
+    expect(serializeRequest({ url: '/api/share-links/s3cret/accept?x=1' }).url).toBe(
+      '/api/share-links/[token]/accept',
+    );
+  });
+});
+
+describe('limits', () => {
+  it('lets only a few large uploads in at a time, and frees the place in any case', () => {
+    const limit = concurrencyLimit(1);
+    const run = () => {
+      const res = new EventEmitter();
+      let result: unknown = 'none';
+      limit({} as never, res as never, (err?: unknown) => (result = err ?? 'passed'));
+      return { res, result: () => result };
+    };
+    const first = run();
+    expect(first.result()).toBe('passed');
+    expect(run().result()).toMatchObject({ status: 429 });
+    first.res.emit('close');
+    expect(run().result()).toBe('passed');
+  });
+
+  it('counts failed sign-ins per account, whatever the address', async () => {
+    const { loginAccount } = createRateLimiters({ NODE_ENV: 'production' });
+    const app = express();
+    app.use(express.json());
+    app.post('/s', loginAccount, (_req, res) => void res.status(401).end());
+    const send = (email: string) => request(app).post('/s').send({ email });
+    for (let i = 0; i < 40; i++) expect((await send('Anna@example.org')).status).toBe(401);
+    expect((await send(' anna@example.org')).status).toBe(429);
+    expect((await send('ben@example.org')).status).toBe(401);
+  });
+});
 
 describe('errors in the log', () => {
   const ctx = createTestContext();

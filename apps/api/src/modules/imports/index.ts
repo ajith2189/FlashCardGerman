@@ -67,7 +67,8 @@ export const createImportsModule: ModuleFactory = (ctx) => {
   const uid = (req: Parameters<RequestHandler>[0]) => authOf(req).userId;
   const id = (req: Parameters<RequestHandler>[0]) => uuidParam(req.params.id, 'Import');
 
-  r.post('/imports', limitTo(20), async (req, res) => {
+  // Rate and number of uploads are limited in app.ts, before the body is read.
+  r.post('/imports', async (req, res) => {
     const query = uploadQuerySchema.parse(req.query);
     if (!Buffer.isBuffer(req.body) || req.body.length === 0)
       throw badRequest('Send the file as the request body.');

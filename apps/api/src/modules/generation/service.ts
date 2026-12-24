@@ -399,7 +399,15 @@ export function createGenerationService(
       }
 
       const lemmaKey = normalizeLemma(entry?.lemma ?? input);
-      const s = await suggest(userId, input, inputType, lemmaKey);
+      const s = await suggest(
+        userId,
+        // The answer is stored for everybody under the lemma, so a typing error in the input must not get into it.
+        inputType === 'word' && normalizeLemma(stripArticle(input)) !== lemmaKey
+          ? (entry?.lemma ?? input)
+          : input,
+        inputType,
+        lemmaKey,
+      );
       const { duplicates } = await ctx.services.notes.duplicates(userId, entry?.lemma ?? input);
 
       const draft = buildDraft({

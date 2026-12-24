@@ -2,7 +2,7 @@
 
 A personal, invite-only German vocabulary app for the owner and a few friends, optimised for the iPad. It uses an Anki-style workflow with FSRS scheduling, dictionary-first card generation and authentic human-recorded audio only. It has a calm, modern interface.
 
-> Status: **Phase 1 (Foundation) complete.** See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> Status: all planned features are built; the hardening phase is under way. New here? Read the [`user guide`](docs/USER_GUIDE.md). See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Stack
 
@@ -52,6 +52,7 @@ Sign in as the admin, then open **Settings → Invites** to create single-use in
 | `pnpm db:generate`                  | Generate a SQL migration from schema changes                   |
 | `pnpm db:migrate`                   | Apply migrations                                               |
 | `pnpm seed:admin`                   | Create the first admin (refuses if one exists)                 |
+| `pnpm reset:password <email>`       | New random password for somebody who forgot theirs             |
 
 API documentation: `GET /api/openapi.json` (OpenAPI 3.1, generated from the shared Zod schemas).
 

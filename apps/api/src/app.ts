@@ -4,12 +4,13 @@ import { pinoHttp } from 'pino-http';
 import { toNodeHandler } from 'better-auth/node';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
+import { serializeRequest } from './lib/logger.js';
 import type { Logger } from './lib/logger.js';
 import { createAuth } from './auth/auth.js';
 import { createAuthGuards } from './auth/middleware.js';
 import { errorHandler, notFound, notFoundHandler } from './lib/errors.js';
 import { csrfProtection, requireJson } from './security/csrf.js';
-import { createRateLimiters } from './security/rate-limit.js';
+import { concurrencyLimit, createRateLimiters } from './security/rate-limit.js';
 import { createInviteService } from './services/invites.js';
 import { createSettingsService } from './services/settings.js';
 import { createAccountService } from './services/account.js';
@@ -65,6 +66,7 @@ export function createApp({
   app.use(
     pinoHttp({
       logger,
+      serializers: { req: serializeRequest },
       autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
     }),
   );
@@ -89,12 +91,28 @@ export function createApp({
   app.post(
     '/api/imports',
     requireAuth,
+    limiters.uploads,
+    concurrencyLimit(2),
     express.raw({
+      inflate: false, // a small compressed body could fill the memory
+
       type: ['application/octet-stream', 'application/zip', 'text/csv', 'text/plain'],
       limit: '100mb',
     }),
   );
   app.use(express.json({ limit: '1mb' }));
+  app.post(
+    [
+      '/api/generation/preview',
+      '/api/stats/recommendations/refine',
+      '/api/boosters/reader/translate',
+      '/api/boosters/leeches/:noteId/hook-suggestion',
+    ],
+    requireAuth,
+    limiters.ai,
+  );
+  app.post('/api/boosters/reader/analyse', requireAuth, limiters.reader);
+  app.post('/api/session', limiters.loginAccount);
 
   const invites = createInviteService(db);
   const settings = createSettingsService(db);

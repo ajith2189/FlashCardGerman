@@ -173,6 +173,8 @@ const BUSY: Phase[] = [
 /** A busy job without any progress for this long belongs to a process that died. */
 const STALE_MS = 30 * 60_000;
 const MAX_ACTIVE = 3;
+/** Analysed files that wait for the user. Their pictures lie unpacked on the disk for up to a week. */
+const MAX_STAGED = 5;
 const BATCH = 200;
 
 const progressOf = (row: JobRow) => row.progress as unknown as Progress;
@@ -798,6 +800,18 @@ export function createImportService(ctx: AppContext, limits: ImportLimits = DEFA
             'Too Many Requests',
             'Several imports are still running. Wait until they are finished.',
           );
+        const [staged] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(importJob)
+          .where(
+            and(eq(importJob.userId, userId), eq(sql`${importJob.progress}->>'phase'`, 'staged')),
+          );
+        if ((staged?.n ?? 0) >= MAX_STAGED)
+          throw new HttpError(
+            429,
+            'Too Many Requests',
+            'Several analysed files are waiting. Import or discard one of them first.',
+          );
         const [created] = await tx
           .insert(importJob)
           .values({
@@ -826,7 +840,8 @@ export function createImportService(ctx: AppContext, limits: ImportLimits = DEFA
         .select()
         .from(importJob)
         .where(eq(importJob.userId, userId))
-        .orderBy(desc(importJob.createdAt))
+        // Files that still wait for the user must be reachable: only a few of them are allowed at a time.
+        .orderBy(sql`(${importJob.progress}->>'phase' = 'staged') desc`, desc(importJob.createdAt))
         .limit(10);
       return rows.map(toDto);
     },
