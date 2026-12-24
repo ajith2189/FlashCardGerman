@@ -1,5 +1,6 @@
 import type { BoosterResult, BoosterResultsResponse } from '@gvs/shared';
 import { api, ApiError } from '@/lib/api';
+import { practiceResultPrefix } from '@/lib/offline/practice-results';
 import { isRetryable } from '@/lib/study/review-sender';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
@@ -48,7 +49,7 @@ export class ResultSender {
     private readonly backoffMs: (attempt: number) => number = (n) =>
       Math.min(60_000, 2000 * 2 ** n),
   ) {
-    this.prefix = `gvs.practice-result.${userId}.`;
+    this.prefix = practiceResultPrefix(userId);
     this.load();
     this.snapshot = { pending: this.pending.size, sent: 0 };
   }

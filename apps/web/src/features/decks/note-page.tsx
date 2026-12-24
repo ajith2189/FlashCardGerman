@@ -100,7 +100,7 @@ export function NotePage() {
       <CardNoteTools note={n} />
       <ReaderNoteTools note={n} />
       <Card>
-        <MediaPanel noteId={n.id} german={n.german} english={n.english} />
+        <MediaPanel noteId={n.id} german={n.german} english={n.english} examples={n.examples} />
       </Card>
       <NoteFormDialog open={editing} onClose={() => setEditing(false)} note={n} />
     </div>

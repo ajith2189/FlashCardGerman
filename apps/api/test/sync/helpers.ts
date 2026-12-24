@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { SyncPullResult, SyncPushResult } from '@gvs/shared';
 import { card } from '../../src/db/schema.js';
 import type { Db } from '../../src/db/client.js';
@@ -72,6 +72,24 @@ export async function pullPage(
   const res = await agent.get('/api/sync/pull').query({ limit, ...(cursor ? { cursor } : {}) });
   if (res.status !== 200) throw new Error(`pull failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
+}
+
+/**
+ * Waits until every transaction started so far has finished. Transaction ids are shared by all databases of the
+ * server, so an open transaction of another test run makes a pull repeat rows. That is correct, but it would break
+ * tests that expect exactly the changed rows.
+ */
+export async function settled(db: Db): Promise<void> {
+  const now = await db.execute<{ x: string }>(sql`select pg_current_xact_id()::text as x`);
+  const deadline = Date.now() + 4000;
+  for (;;) {
+    const res = await db.execute<{ ok: boolean }>(
+      sql`select pg_snapshot_xmin(pg_current_snapshot())::text::bigint > ${now.rows[0]!.x}::bigint as ok`,
+    );
+    if (res.rows[0]!.ok) return;
+    if (Date.now() > deadline) throw new Error('Another transaction on this server stays open.');
+    await new Promise((r) => setTimeout(r, 20));
+  }
 }
 
 /** Follows the cursor until `hasMore` is false. */

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { syncPullResultSchema } from '@gvs/shared';
 import { mediaAsset, note, noteExample } from '../../src/db/schema.js';
 import { createTestContext } from '../helpers.js';
-import { makeDeck, minutesAgo, pullAll, pullPage, push, review } from './helpers.js';
+import { makeDeck, minutesAgo, pullAll, pullPage, push, review, settled } from './helpers.js';
 
 const ctx = createTestContext();
 afterAll(() => ctx.close());
@@ -22,6 +22,7 @@ describe('GET /api/sync/pull', () => {
   it('downloads everything first, then only changes', async () => {
     const u = await ctx.createUser();
     const { deck, notes, cardIds } = await makeDeck(u.agent, ['Hund', 'Katze']);
+    await settled(ctx.db);
     const first = await pullPage(u.agent);
     expect(() => syncPullResultSchema.parse(first)).not.toThrow();
     expect(first.hasMore).toBe(false);
@@ -45,6 +46,7 @@ describe('GET /api/sync/pull', () => {
     const u = await ctx.createUser();
     const a = await makeDeck(u.agent, ['eins', 'zwei', 'drei']);
     const b = await makeDeck(u.agent, ['vier']);
+    await settled(ctx.db);
     const { cursor } = await pullPage(u.agent);
     await u.agent
       .post('/api/notes/bulk')
@@ -53,6 +55,7 @@ describe('GET /api/sync/pull', () => {
       .post('/api/notes/bulk')
       .send({ action: 'move', noteIds: [a.notes[1]!.id], deckId: b.deck.id });
     await u.agent.delete(`/api/notes/${a.notes[2]!.id}`);
+    await settled(ctx.db);
     const d1 = await pullPage(u.agent, cursor);
     expect(d1.cards.find((c) => c.id === a.cardIds[0])).toMatchObject({
       suspended: true,
@@ -114,6 +117,7 @@ describe('GET /api/sync/pull', () => {
     const { notes, cardIds } = await makeDeck(u.agent, ['spät', 'später', 'danach']);
     const slow = await ctx.pool.connect();
     try {
+      await settled(ctx.db);
       const { cursor } = await pullPage(u.agent);
       await slow.query('begin');
       await slow.query(`update note set english = 'slow', updated_at = now() where id = $1`, [
@@ -133,6 +137,7 @@ describe('GET /api/sync/pull', () => {
       expect(during.cards).toHaveLength(1);
 
       await slow.query('commit');
+      await settled(ctx.db);
       const after = await pullPage(u.agent, during.cursor);
       expect(after.notes.map((n) => n.english)).toEqual(expect.arrayContaining(['slow', 'nested']));
       const idle = await pullPage(u.agent, after.cursor);
@@ -157,6 +162,7 @@ describe('GET /api/sync/pull', () => {
       })
       .returning();
     await ctx.db.update(note).set({ imageAssetId: asset!.id }).where(eq(note.id, notes[0]!.id));
+    await settled(ctx.db);
     const first = await pullPage(u.agent);
     expect(first.media).toMatchObject([
       { id: asset!.id, licence: 'CC BY 4.0', url: 'https://upload.wikimedia.org/x.jpg' },
@@ -165,6 +171,7 @@ describe('GET /api/sync/pull', () => {
       .update(mediaAsset)
       .set({ cachingAllowed: false })
       .where(eq(mediaAsset.id, asset!.id));
+    await settled(ctx.db);
     const second = await pullPage(u.agent, first.cursor);
     expect(second.notes.map((n) => n.id)).toEqual([notes[0]!.id]);
     expect(second.media).toHaveLength(1);

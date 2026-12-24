@@ -6,6 +6,7 @@ import type { Me, UserSettings } from '@gvs/shared';
 import { DB_PREFIX, UserDb } from './dexie-store';
 import { mediaPath } from './project';
 import type { MediaCache } from './types';
+import { clearPracticeResults } from './practice-results';
 
 export interface Identity {
   key: 'current';
@@ -40,6 +41,9 @@ export const clearIdentity = (): Promise<void> => identities().delete('current')
  * times, no vocabulary) until the same user signs in again or somebody else does.
  */
 export async function purgeUser(userId: string, opts: { keepUnsent: boolean }): Promise<void> {
+  // The service worker has no localStorage; the page calls this function too.
+  if (!opts.keepUnsent && typeof localStorage !== 'undefined')
+    clearPracticeResults({ userId }, localStorage);
   await caches.delete(mediaCacheName(userId));
   if (!(await Dexie.exists(DB_PREFIX + userId))) return;
   const db = new UserDb(userId);
@@ -57,6 +61,7 @@ export async function purgeUser(userId: string, opts: { keepUnsent: boolean }): 
 
 /** Called for every signed-in user: nobody else's data stays on the device. */
 export async function purgeOtherUsers(userId: string): Promise<void> {
+  if (typeof localStorage !== 'undefined') clearPracticeResults({ keep: userId }, localStorage);
   const names = await Dexie.getDatabaseNames();
   const others = new Set([
     ...names.filter((n) => n.startsWith(DB_PREFIX)).map((n) => n.slice(DB_PREFIX.length)),
