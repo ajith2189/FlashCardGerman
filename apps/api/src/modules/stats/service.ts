@@ -32,12 +32,21 @@ export async function loadAnswers(db: Db, userId: string): Promise<Answer[]> {
         .where(and(eq(reviewLog.userId, userId), eq(reviewLog.kind, 'undo')))
     ).map((r) => r.id),
   );
+  // Two plain queries instead of a join: right after a large import, before Postgres has fresh statistics, the join got
+  // a plan that took a minute for 80,000 answers.
+  const noteOf = new Map(
+    (
+      await db
+        .select({ id: card.id, noteId: card.noteId })
+        .from(card)
+        .where(eq(card.ownerId, userId))
+    ).map((c) => [c.id, c.noteId]),
+  );
   const rows = await db
     .select({
       id: reviewLog.id,
       clientReviewId: reviewLog.clientReviewId,
       cardId: reviewLog.cardId,
-      noteId: card.noteId,
       kind: reviewLog.kind,
       rating: reviewLog.rating,
       reviewedAt: reviewLog.reviewedAt,
@@ -47,18 +56,18 @@ export async function loadAnswers(db: Db, userId: string): Promise<Answer[]> {
       stateAfter: sql<CardState | null>`${reviewLog.stateAfter}->>'state'`,
     })
     .from(reviewLog)
-    .innerJoin(card, and(eq(card.id, reviewLog.cardId), eq(card.ownerId, userId)))
     .where(
       and(
         eq(reviewLog.userId, userId),
         inArray(reviewLog.kind, ['review', 'import', 'manual_reset']),
       ),
     );
-  const events: LogEvent[] = rows.map(({ clientReviewId, kind, ...r }) => ({
-    ...r,
-    kind: kind as LogEvent['kind'],
-    undone: undone.has(clientReviewId),
-  }));
+  const events: LogEvent[] = rows.flatMap(({ clientReviewId, kind, ...r }) => {
+    const noteId = noteOf.get(r.cardId);
+    return noteId === undefined
+      ? []
+      : [{ ...r, noteId, kind: kind as LogEvent['kind'], undone: undone.has(clientReviewId) }];
+  });
 
   const replay = cardsToReplay(events);
   const initial = new Map<string, CardMemory>();

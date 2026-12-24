@@ -13,6 +13,43 @@ import { answersFromLog, type Answer, type LogEvent } from '../../src/modules/st
 
 const TZ = 'Europe/Berlin';
 
+describe('study-day keys around clock changes', () => {
+  /** The definition, asked for every instant: the local date, or the day before while the local hour is too early. */
+  const slowKey = (timeZone: string, start: number) => {
+    const format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+    });
+    return (at: Date) => {
+      const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, +x.value]));
+      const back = p.hour! < start ? 1 : 0;
+      return new Date(Date.UTC(p.year!, p.month! - 1, p.day! - back)).toISOString().slice(0, 10);
+    };
+  };
+  it.each([
+    ['Europe/Berlin', 4],
+    ['America/New_York', 0],
+    ['Australia/Lord_Howe', 2],
+    ['Asia/Kathmandu', 4],
+    ['America/St_Johns', 1],
+    ['Pacific/Kiritimati', 5],
+  ])('%s, day starts at %i', (zone, start) => {
+    const [fast, slow] = [createDayKey(zone, start), slowKey(zone, start)];
+    const wrong: string[] = [];
+    // The weeks around the clock changes of both hemispheres, every 15 minutes.
+    for (const from of ['2026-03-05', '2026-03-26', '2026-10-01', '2026-10-22'])
+      for (let i = 0; i < 96 * 12; i++) {
+        const at = new Date(Date.parse(from) + i * 900_000 + 61_000);
+        if (fast(at) !== slow(at)) wrong.push(at.toISOString());
+      }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('study-day keys', () => {
   it('put an answer before the day-start hour on the previous day', () => {
     const key = createDayKey(TZ, 4);

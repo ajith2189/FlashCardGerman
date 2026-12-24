@@ -218,3 +218,16 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - The reader's text is removed at sign-out. A value ticked as checked becomes the user's statement, as on the Add page.
 
 **Not verified:** a real Wiktionary import, a live AI provider, a real iPad.
+
+## 2026-12-24: Wave 4, dashboard, weekly report and gentle streaks merged
+
+**Insights (`docs/worklogs/insights.md`)**
+
+- The home page shows real numbers with one main action, the weekly report (also at `/stats/week`) ends in one suggestion chosen by written rules, and with the setting on one missed day per week does not break a streak.
+
+**Integration (main agent)**
+
+- Statistics no longer depend on fresh Postgres statistics: right after a bulk load of 80,000 answers the first request took 65 s, now 2 s. The study day is computed from one time-zone offset per day. Measured on a busy two-core machine; to be repeated on an idle one.
+- `contracts.test.ts` no longer lists unfinished routes, because none are left. It now checks that the booster routes need a session.
+
+**Not verified:** a real iPad, a screen reader. The thresholds behind the suggestions are judgement calls for the owner to review.
