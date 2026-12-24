@@ -69,7 +69,12 @@ const multiSource = [...MULTI]
   .map((m) => m.split(' ').map(escapeRe).join('[ \\u00a0\\u202f]?'))
   .join('|');
 const MULTI_RE = new RegExp(`(?<![\\p{L}\\p{N}.])(?:${multiSource})`, 'giu');
-const LINK_RE = /(?:https?:\/\/|www\.)[^\s<>"“”„]+|[^\s<>()"“”„,;]+@[^\s<>()"“”„,;]+\.\p{L}{2,}/giu;
+/**
+ * Links and e-mail addresses. The address starts only where a token starts, neither half may contain "@", and the
+ * lengths are limited: an open pattern needed hours for a text of many "@" and stopped the server for everybody.
+ */
+const LINK_RE =
+  /(?:https?:\/\/|www\.)[^\s<>"“”„]+|(?<![^\s<>()"“”„,;])[^\s<>()"“”„,;@]{1,64}@[^\s<>()"“”„,;@]{1,253}\.\p{L}{2,63}/giu;
 const LETTERS = '[\\p{L}\\p{M}\\p{N}\\u00ad]';
 /** Letters joined by hyphens, apostrophes ("geht's") or a gender mark ("Student:innen"); "Ein-" keeps its hyphen. */
 const WORD_RE = new RegExp(
@@ -248,6 +253,8 @@ export const SEPARABLE_PREFIXES = (
   'vorher vor vorüber vorwärts weg weiter wieder zu zurecht zurück zusammen zuvor zuwider'
 ).split(' ');
 const PREFIX_SET = new Set(SEPARABLE_PREFIXES);
+/** Words between a verb and its prefix. Without a limit, a text without punctuation takes quadratic time and memory. */
+const MAX_DISTANCE = 40;
 
 export interface SeparatedPair {
   /** Indexes into the words of the sentence. */
@@ -274,7 +281,7 @@ export function separatedPairs(text: string, sentence: TextSentence): SeparatedP
       /^(und|oder|aber|sowie|denn|sondern)$/.test(next.surface);
     if (!ends) return;
     const verbs: number[] = [];
-    for (let j = i - 1; j >= clauseStart; j--) verbs.push(j);
+    for (let j = i - 1; j >= Math.max(clauseStart, i - MAX_DISTANCE); j--) verbs.push(j);
     out.push({ verbs, prefix: i });
   });
   return out;

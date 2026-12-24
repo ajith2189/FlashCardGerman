@@ -84,3 +84,45 @@ describe('separated verbs (positions only)', () => {
     expect(pairs('Er sagt, sie ruft an.')).toEqual([['an', ['ruft', 'sie']]]);
   });
 });
+
+describe('texts made to be slow', () => {
+  // One request must not hold up the server for all users. 20,000 characters is the longest text the API accepts.
+  it.each([
+    '@',
+    'a',
+    'a@',
+    'a@a.',
+    'a@a.b',
+    'a.',
+    'a-',
+    'z.',
+    'z. B.',
+    'www.',
+    'www.a ',
+    '.',
+    '"',
+    '\n',
+    '1.',
+    'an und ',
+    'usw. ',
+  ])(
+    '%j repeated',
+    (part) => {
+      const text = part.repeat(Math.ceil(20_000 / part.length)).slice(0, 20_000);
+      const start = performance.now();
+      for (const s of segmentText(text)) separatedPairs(text, s);
+      expect(performance.now() - start).toBeLessThan(1500);
+    },
+    20_000,
+  );
+
+  it('still finds addresses and links', () => {
+    expect(words('Schreib an anna.b@example.org oder lies www.beispiel.de heute.')).toEqual([
+      'Schreib',
+      'an',
+      'oder',
+      'lies',
+      'heute',
+    ]);
+  });
+});
