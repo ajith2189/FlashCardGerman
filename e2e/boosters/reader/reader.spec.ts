@@ -158,8 +158,9 @@ test('read a text, turn a word into a card and keep the place', async ({ page },
   // The card carries exactly that sentence.
   await later.click();
   await panel.getByRole('link', { name: 'Reading' }).click();
-  await expect(page.getByText('Zwei Krankenhäuser sind neu.')).toBeVisible();
-  await expect(page.getByText('Two hospitals are new.')).toBeVisible();
+  const examples = page.getByRole('region', { name: 'Examples', exact: true });
+  await expect(examples.getByText('Zwei Krankenhäuser sind neu.')).toBeVisible();
+  await expect(examples.getByText('Two hospitals are new.')).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Word family' }).getByTestId('split'),
   ).toBeVisible();
