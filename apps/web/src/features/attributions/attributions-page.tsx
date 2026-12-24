@@ -32,6 +32,12 @@ const SOURCES = [
     licence: 'Unsplash License',
     url: 'https://unsplash.com/license',
   },
+  {
+    name: 'Your own Anki packages',
+    use: 'Pictures from decks you imported. Only you can see them. Recordings are not imported.',
+    licence: 'As stated in the package, otherwise unknown',
+    url: 'https://docs.ankiweb.net/exporting.html',
+  },
 ];
 
 export function AttributionsPage() {

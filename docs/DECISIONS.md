@@ -257,3 +257,14 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
   - The pull cursor uses Postgres transaction ids, not `updated_at`: a slow transaction could otherwise commit rows behind a cursor that was already handed out. A page may repeat a row but never skips one. After a database restore the cursor is refused (410) and the device downloads again.
   - Study reminders are in-app only. Web Push would need keys, a subscription table, a push library and a scheduler.
 - **Consequences:** a schedule shown offline is a prediction and may change after a sync. Two offline devices together can exceed the daily limits. Rows must be deleted softly, because a hard delete never reaches a device. Downloading one deck stores the text of all the user's own decks.
+
+## ADR-021: Import and export details (2026-12-24)
+
+**Status:** accepted (main agent, from the imports stream's report). Refines ADR-014.
+
+- **One transaction per commit** instead of one per batch: a failed import writes nothing and can be repeated.
+- **Own zip directory reader with fflate** instead of `yauzl`. Limits on entries, ratio and bytes are enforced on the data actually produced, for the zip and the zstd layer. SQLite files are read in a separate thread without environment variables, with a heap limit and a deadline.
+- **Recordings from Anki packages are never imported**, because their speaker and licence are unknown and they could be computer-generated. They are counted and flagged.
+- **Imported pictures** are private to the owner, are not shown to people a deck is shared with, and are not stored offline.
+- **Articles and plurals** are copied only when the file states them. Gaps stay empty and flagged.
+- **`GET /api/exports/anki`** returns a text file for Anki's "Import File", not an `.apkg`.

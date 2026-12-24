@@ -31,3 +31,5 @@ Each phase ends with: CI green (typecheck, lint, tests, build), the app running 
 ---
 
 **Status 2026-12-13:** Phases 0, 1 and 2 are complete. Wave 1 (Phase 2 plus the contracts) is done; Wave 2 (Phases 3, 4 backend, 5 backend) is next. See `docs/PROGRESS.md` and `docs/OWNERSHIP.md`.
+
+**Status 2026-12-24:** Waves 1 to 3 are done (Phases 2 to 8, except the FSRS optimiser). Wave 4 (Phase 9, boosters) is next.

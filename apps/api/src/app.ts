@@ -20,6 +20,7 @@ import type { AppContext } from './context.js';
 import { createMemoryQueue } from './jobs/queue.js';
 import type { JobQueue } from './jobs/queue.js';
 import { moduleFactories } from './modules/index.js';
+import { createWorkspace } from './modules/imports/workspace.js';
 import { buildUserAgent, createSafeFetch } from './security/safe-fetch.js';
 import { deckRoutes } from './routes/decks.js';
 import { noteRoutes } from './routes/notes.js';
@@ -84,8 +85,10 @@ export function createApp({
 
   app.use('/api', requireJson);
   // Import files (.apkg / .csv) arrive as a raw body on this one route; everything else is JSON.
+  // The session is checked first: nobody else may make the server hold 100 MB.
   app.post(
     '/api/imports',
+    requireAuth,
     express.raw({
       type: ['application/octet-stream', 'application/zip', 'text/csv', 'text/plain'],
       limit: '100mb',
@@ -95,7 +98,7 @@ export function createApp({
 
   const invites = createInviteService(db);
   const settings = createSettingsService(db);
-  const accounts = createAccountService(db);
+  const accounts = createAccountService(db, createWorkspace({ config, db }));
   const decks = createDeckService(db);
   const notes = createNoteService(db);
   const sharing = createSharingService(db, decks, notes);

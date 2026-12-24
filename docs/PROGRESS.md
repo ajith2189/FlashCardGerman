@@ -125,7 +125,7 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - Tatoeba example audio is not wired into the Add screen yet (only word audio and images).
 - Wave 3 next: offline/PWA, statistics and recommendations, import/export.
 
-## 2026-12-24: Wave 3 in progress (Phases 6 and 7 merged; Phase 8 import/export is being built)
+## 2026-12-24: Wave 3, first two streams (Phases 6 and 7)
 
 **Statistics and recommendations (Phase 7, `docs/worklogs/stats.md`)**
 
@@ -151,3 +151,24 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - Run the two e2e browsers one after the other while a worker is active: in parallel, WebKit hits its 30 s limits.
 
 **Open:** real dictionary data, a live AI provider, a real iPad and a screen reader are still unchecked. The topic word list (`apps/api/src/modules/stats/topics.ts`) is hand-written and needs the owner's review.
+
+## 2026-12-24: Wave 3 done (Phase 8, import and export)
+
+**Import and export (`docs/worklogs/imports.md`, ADR-021)**
+
+- Anki packages (all three collection formats) with field mapping, pictures, duplicates and optional review history; CSV with column mapping, dry run and a report per row. Everything is staged and previewed, then committed in one transaction.
+- Exports: CSV, JSON, a text file for Anki, and a personal backup zip.
+
+**Integration (main agent)**
+
+- **Security:** the upload route checked the session only after reading up to 100 MB; now it checks first.
+- **Privacy:** deleting an account removes its imported pictures and unfinished uploads at once.
+- **Backups:** `deploy/backup.sh` and `deploy/restore.sh` cover the database and the media volume, which was not backed up before. Tested on a throwaway Compose stack: refusal without confirmation, a damaged backup (nothing changed), and a full restore.
+- **Tests:** 14 shared, 28 study, 108 web, 352 API; 14 e2e scenarios on Chromium and on WebKit iPad.
+
+**Open issues / next**
+
+- No real Anki export was tested; all test packages are built in code. There is no restore from the personal backup zip.
+- 20,000 notes with 100,000 reviews take about 95 s to analyse, commit and back up on the 2-core dev machine.
+- The import types exist twice (API module and web); they could move to `@gvs/shared`.
+- Wave 4 next: learning boosters (Phase 9).

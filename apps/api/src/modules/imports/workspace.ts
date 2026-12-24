@@ -15,7 +15,7 @@ const HOUR = 3600_000;
 /** An import that was never committed is discarded after this time. */
 const EXPIRY_MS = 7 * 24 * HOUR;
 
-export function createWorkspace(ctx: AppContext) {
+export function createWorkspace(ctx: Pick<AppContext, 'config' | 'db'>) {
   const root = () => mediaDir(ctx);
   const jobDir = (jobId: string) => {
     if (!UUID.test(jobId)) throw new Error('invalid job id');

@@ -1,10 +1,12 @@
-import { and, desc, eq, gt, ne } from 'drizzle-orm';
+import fs from 'node:fs/promises';
+import { and, desc, eq, gt, isNotNull, ne } from 'drizzle-orm';
 import type { SessionInfo } from '@gvs/shared';
 import type { Db } from '../db/client.js';
-import { session, user } from '../db/schema.js';
+import { importJob, mediaAsset, session, user } from '../db/schema.js';
 import { notFound } from '../lib/errors.js';
+import type { Workspace } from '../modules/imports/workspace.js';
 
-export function createAccountService(db: Db) {
+export function createAccountService(db: Db, files: Pick<Workspace, 'importedPath' | 'removeJob'>) {
   return {
     async listSessions(userId: string, currentSessionId: string): Promise<SessionInfo[]> {
       const rows = await db
@@ -46,9 +48,28 @@ export function createAccountService(db: Db) {
       return res.length;
     },
 
-    /** Permanently deletes the user. All user-owned rows cascade (FK ON DELETE CASCADE). */
+    /**
+     * Permanently deletes the user. All user-owned rows cascade (FK ON DELETE CASCADE); private files (imported
+     * pictures, uploads that were never committed) go right after. A file that cannot be removed now is found by
+     * the import module's clean-up, so it does not make the deletion fail.
+     */
     async deleteUser(userId: string): Promise<void> {
+      const pictures = await db
+        .select({ path: mediaAsset.storedPath })
+        .from(mediaAsset)
+        .where(and(eq(mediaAsset.ownerId, userId), isNotNull(mediaAsset.storedPath)));
+      const uploads = await db
+        .select({ id: importJob.id })
+        .from(importJob)
+        .where(eq(importJob.userId, userId));
       await db.delete(user).where(eq(user.id, userId));
+      await Promise.allSettled([
+        ...pictures.map(async ({ path }) => {
+          const file = files.importedPath(path!);
+          if (file) await fs.rm(file, { force: true });
+        }),
+        ...uploads.map(({ id }) => files.removeJob(id)),
+      ]);
     },
   };
 }

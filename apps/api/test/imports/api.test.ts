@@ -720,3 +720,38 @@ describe('exports', () => {
     await vi.waitFor(async () => expect(await count()).toBe(before));
   });
 });
+
+describe('upload and account deletion', () => {
+  it('checks the session before it reads the file', async () => {
+    // The body parser answers 415 to an unknown encoding, so a 401 proves that it was not reached.
+    const res = await request(t.app)
+      .post('/api/imports?type=csv&filename=a.csv')
+      .set('Content-Type', 'text/csv')
+      .set('Content-Encoding', 'unknown')
+      .send(Buffer.from('a,b'));
+    expect(res.status).toBe(401);
+  });
+
+  it('removes the private files of a deleted account at once, and nobody else’s', async () => {
+    const make = async (u: User) => {
+      const d = (await u.agent.post('/api/decks').send({ name: 'Pictures' })).body as Deck;
+      const pkg = buildApkg({
+        format: 'anki21b',
+        notes: [{ fields: ['Hund', 'dog', '<img src="dog.png">', ''] }],
+        media: { 'dog.png': PNG },
+      });
+      const done = await commit(u, (await staged(u, 'apkg', pkg)).id, { deckId: d.id });
+      expect(done.result.images).toBe(1);
+      await staged(u, 'csv', 'german,english\nBrot,bread\n'); // never committed
+    };
+    const other = await t.createUser();
+    await make(user);
+    await make(other);
+    const pictures = async () => (await readdir(path.join(media, 'imported'))).length;
+    const uploads = async () => (await readdir(path.join(media, 'import-work'))).length;
+    const before = [await pictures(), await uploads()];
+    const res = await user.agent.delete('/api/me').send({ password: user.password });
+    expect(res.status).toBeLessThan(300);
+    expect([await pictures(), await uploads()]).toEqual([before[0]! - 1, before[1]! - 1]);
+  });
+});

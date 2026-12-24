@@ -119,3 +119,11 @@ Contracts added before Wave 3 so the streams need no shared-file changes:
 - **Settings keys** workers may need (e.g. a statistics timezone) are NOT available; report them.
 - **Web routes pre-registered (stubs, replace the file contents):** `/settings/offline` renders `features/offline/offline-settings.tsx` (`OfflineSettings`), `/settings/data` renders `features/imports/data-page.tsx` (`DataSettings`), `/stats/*` renders `features/stats/stats-page.tsx` (`StatsPage`). Nobody edits `router.tsx` or `settings-page.tsx`.
 - **Exceptions granted for Wave 3:** the offline stream may edit `apps/web/index.html` (manifest link and iOS meta tags only) and, because Stream A is finished, `apps/web/src/features/study/**`, `apps/web/src/lib/study/**` and `packages/study/**` to make studying work offline.
+
+## 7. Endpoints added during Wave 3 (2026-12-24, main agent)
+
+- **stats:** `GET /api/stats/details`, `POST /api/stats/recommendations/refine`, `POST /api/stats/recommendations/:id/add`.
+- **sync:** `GET /api/sync/media/:id`.
+- **imports:** `GET /api/imports`, `GET /api/imports/:id/rows`, `GET /api/imports/:id/report`, `PUT /api/imports/:id/mapping`, `DELETE /api/imports/:id`, `GET /api/imports/media/:assetId`, `GET /api/exports/json`, `GET /api/exports/backup`.
+
+Corrections for later waves: Postgres answers at host `postgres` (not `localhost`) in the dev container, and every worker keeps its temporary files in its own subfolder of the scratchpad.

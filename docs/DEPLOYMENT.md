@@ -40,9 +40,22 @@ Open `https://SITE_ADDRESS`, sign in, and create invites under **Settings → In
 
 ## Backups and restore
 
-Backups are written daily to `./backups/{daily,weekly,monthly}/` as `.sql.gz` files. Also copy them off the device, for example with `rclone` or `rsync` to another machine.
+There are two kinds:
 
-Restore into the running stack:
+- **Daily, automatic:** the `backup` container writes the database to `./backups/{daily,weekly,monthly}/` as `.sql.gz` files. It does not include stored media (recordings and imported pictures).
+- **Full, on demand:** `deploy/backup.sh` writes the database and the stored media to `./backups/manual/<time>/` and checks that both files can be read. Run it before every update, and regularly from cron, for example `0 3 * * 0 cd /path/to/FlashCardGerman && deploy/backup.sh`. Old folders are not deleted automatically.
+
+Copy backups off the device, for example with `rclone` or `rsync` to another machine. Keep `.env` safe as well, but separately: without `ENCRYPTION_KEY` the stored AI provider keys cannot be read.
+
+Restore a full backup (the stack has to be running):
+
+```bash
+deploy/restore.sh backups/manual/YYYYMMDD-HHMMSS
+```
+
+The script asks for confirmation, backs up the current state first, and loads the backup into a separate database before it replaces anything, so a damaged backup changes nothing.
+
+Restore a daily database backup (media stays as it is). Run `deploy/backup.sh` first, because this deletes the current database:
 
 ```bash
 docker compose stop api
@@ -51,7 +64,7 @@ gunzip -c backups/daily/gvs-YYYYMMDD.sql.gz | docker compose exec -T postgres ps
 docker compose start api
 ```
 
-A monthly restore test into a scratch database is recommended. A scripted, tested restore procedure comes in Phase 8.
+After a restore, installed apps download their offline decks again by themselves.
 
 ## Updating
 

@@ -1430,3 +1430,7 @@ A host cron job runs `docker compose exec -T db pg_dump -Fc ...` to a dated file
 
 ---
 
+
+---
+
+_Added 2026-12-24 (correction to B7, from the imports stream):_ with Anki's schema 18, not only sorting fails without the `unicase` collation. In a reproduction of that schema, every query tried on `fields` and `templates` failed because of their `unicase` index. The importer renames the collation in its private copy before reading it. This was not checked against a real Anki export.
