@@ -7,7 +7,9 @@ import { createMemoryQueue, createPgBossQueue } from './jobs/queue.js';
 
 const config = loadConfig();
 const logger = createLogger(config);
-const { db, pool } = createDb(config.DATABASE_URL);
+const { db, pool } = createDb(config.DATABASE_URL, (err) =>
+  logger.warn({ err }, 'database connection lost'),
+);
 
 if (config.RUN_MIGRATIONS) {
   logger.info('running database migrations');

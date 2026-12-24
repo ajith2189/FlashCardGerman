@@ -61,6 +61,7 @@ services:
   postgres:
     image: postgres:18
     restart: unless-stopped
+    init: true # as process 1, Postgres restarts itself when a stray process of `docker compose exec` is killed
     security_opt: ['no-new-privileges:true']
     networks: [back]
     environment:

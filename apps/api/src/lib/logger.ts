@@ -16,6 +16,10 @@ export const REDACT_PATHS = [
   '*.code',
 ];
 
+/** Some libraries hang their whole state on an error, such as the database connection. */
+const withoutObjects = (e: object) =>
+  Object.fromEntries(Object.entries(e).filter(([, v]) => v === null || typeof v !== 'object'));
+
 /**
  * Failed queries carry their parameters (in the message, the stack and `params`), and Postgres errors may quote a value
  * in `message`, `detail` or `where`. Those are the users' words and e-mail addresses, so only the statement, the error
@@ -28,10 +32,15 @@ export function serializeError(err: unknown): unknown {
   const failedQuery = typeof e.query === 'string' && 'params' in e;
   const fromPostgres = typeof e.severity === 'string' && typeof e.code === 'string';
   if (!failedQuery && !fromPostgres) {
-    if (!(cause instanceof Error)) return stdSerializers.err(err);
+    if (!(cause instanceof Error)) return withoutObjects(stdSerializers.err(err));
     // The standard serialiser would join the messages and stacks of all causes into one text.
     const { cause: _cause, ...rest } = stdSerializers.errWithCause(err);
-    return { ...rest, message: err.message, stack: err.stack, cause: serializeError(cause) };
+    return {
+      ...withoutObjects(rest),
+      message: err.message,
+      stack: err.stack,
+      cause: serializeError(cause),
+    };
   }
   return {
     type: err.name,

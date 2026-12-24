@@ -1,10 +1,12 @@
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { pino } from 'pino';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import express from 'express';
 import request from 'supertest';
-import { errorLogging, serializeRequest } from '../src/lib/logger.js';
+import { loadConfig } from '../src/config.js';
+import { createDb } from '../src/db/client.js';
+import { errorLogging, serializeError, serializeRequest } from '../src/lib/logger.js';
 import { concurrencyLimit, createRateLimiters } from '../src/security/rate-limit.js';
 import { createTestContext } from './helpers.js';
 
@@ -28,6 +30,29 @@ describe('requests in the log', () => {
     expect(serializeRequest({ url: '/api/share-links/s3cret/accept?x=1' }).url).toBe(
       '/api/share-links/[token]/accept',
     );
+  });
+});
+
+describe('a lost database connection', () => {
+  it('does not end the process, and the next query works again', async () => {
+    const lost: Error[] = [];
+    const { db, pool } = createDb(loadConfig().DATABASE_URL, (err) => lost.push(err));
+    try {
+      const { rows } = await db.execute(sql`select pg_backend_pid() as pid`);
+      const other = createDb(loadConfig().DATABASE_URL);
+      await other.db.execute(sql`select pg_terminate_backend(${rows[0]!.pid}::int)`);
+      await other.pool.end();
+      await vi.waitFor(() => expect(lost).toHaveLength(1));
+      expect((await db.execute(sql`select 1 as ok`)).rows).toEqual([{ ok: 1 }]);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('is logged without the state of the connection', () => {
+    const err = Object.assign(new Error('gone'), { client: { user: 'gvs' }, code: 'X' });
+    expect(serializeError(err)).toMatchObject({ message: 'gone', code: 'X' });
+    expect(serializeError(err)).not.toHaveProperty('client');
   });
 });
 
