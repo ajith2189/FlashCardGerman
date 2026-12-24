@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioUrl } from '@/lib/study/queue-api';
 import { cn } from '@/lib/cn';
+import { useUnavailableMedia } from '@/lib/offline/media-context';
 
 /**
  * Plays a stored HUMAN recording through an HTMLAudioElement. Rendered only when the caller has an audio asset id;
@@ -17,6 +18,7 @@ export function AudioButton({
   rate?: number;
   className?: string;
 }) {
+  const unavailable = useUnavailableMedia(assetId);
   const ref = useRef<HTMLAudioElement | null>(null);
   const [state, setState] = useState<'idle' | 'playing' | 'error'>('idle');
 
@@ -42,6 +44,14 @@ export function AudioButton({
     Promise.resolve(el.play()).catch(() => setState('error'));
   };
 
+  if (unavailable)
+    return (
+      <span className="text-sm font-normal text-muted">
+        {unavailable.reason === 'licence'
+          ? `Audio not available offline for this recording because of its licence (${unavailable.licence}).`
+          : 'Audio not downloaded yet.'}
+      </span>
+    );
   return (
     <span className="inline-flex items-center gap-2">
       <button
