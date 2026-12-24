@@ -49,25 +49,77 @@ const emptyBucket = (): Bucket => ({
   newWords: 0,
 });
 
-const ratioOf = (passed: number, total: number, min: number) =>
+/** Null below the minimum: a share of a handful of answers would mislead. */
+export const ratioOf = (passed: number, total: number, min: number) =>
   total >= min ? passed / total : null;
 
-/** Consecutive days with at least one answer. A streak stays alive until a whole day is missed. */
-export function streaks(activeDays: ReadonlySet<string>, today: string) {
-  let longest = 0;
-  for (const day of activeDays) {
-    if (activeDays.has(addDays(day, -1))) continue;
-    let n = 1;
-    while (activeDays.has(addDays(day, n))) n += 1;
-    longest = Math.max(longest, n);
-  }
+export interface Streaks {
+  current: number;
+  longest: number;
+  /** Missed days inside the current streak that did not break it, oldest first. */
+  restDays: string[];
+  /** The missed day that used up the rest day of the running ISO week. */
+  usedThisWeek: string | null;
+}
+
+/**
+ * Days with at least one answer in a row. A streak stays alive until a whole day is missed: today without an answer is
+ * still open, so it neither breaks the streak nor uses a rest day.
+ *
+ * With `restDay` every ISO week (Monday to Sunday) has one rest day. The first day missed while a streak is running
+ * uses it: the streak goes on, but the day does not count. The next missed day of that week ends the streak, and the
+ * following answer starts a new one at 1 (in the same week without another rest day). Days missed while no streak is
+ * running use nothing. Everything is derived from the days, so a late upload or a change of the setting regroups the past.
+ */
+export function streaks(
+  activeDays: ReadonlySet<string>,
+  today: string,
+  { restDay = false } = {},
+): Streaks {
   let current = 0;
-  let day = activeDays.has(today) ? today : addDays(today, -1);
-  while (activeDays.has(day)) {
+  let longest = 0;
+  let restDays: string[] = [];
+  let lastRest: string | null = null;
+  /** Handles the missed days from `from` until just before `to`. */
+  const miss = (from: string, to: string) => {
+    for (let day = from; day < to && current > 0; day = addDays(day, 1)) {
+      if (restDay && (lastRest === null || weekStart(lastRest) !== weekStart(day))) {
+        lastRest = day;
+        restDays.push(day);
+      } else {
+        current = 0;
+        restDays = [];
+      }
+    }
+  };
+  let next: string | null = null;
+  for (const day of [...activeDays].filter((d) => d <= today).sort()) {
+    if (next) miss(next, day);
     current += 1;
-    day = addDays(day, -1);
+    longest = Math.max(longest, current);
+    next = addDays(day, 1);
   }
-  return { current, longest };
+  if (next) miss(next, today);
+  const usedThisWeek = lastRest && weekStart(lastRest) === weekStart(today) ? lastRest : null;
+  return { current, longest, restDays, usedThisWeek };
+}
+
+/**
+ * The study day on which each word was learned: one of its cards reached the review state for the first time, which
+ * means it left the short learning steps. Null for words that were already past that before their first logged answer.
+ * Forgetting a word or resetting its card later does not make it count again.
+ */
+export function learnedOn(
+  answers: readonly Answer[],
+  dayKey: (at: Date) => string,
+): Map<string, string | null> {
+  const learned = new Map<string, string | null>();
+  for (const a of answers) {
+    if (learned.has(a.noteId)) continue;
+    if (a.stateBefore === 'review' || a.stateBefore === 'relearning') learned.set(a.noteId, null);
+    else if (a.stateAfter === 'review') learned.set(a.noteId, dayKey(a.at));
+  }
+  return learned;
 }
 
 export interface WordCounts {
@@ -81,6 +133,7 @@ export function computeHistory(
   allAnswers: readonly Answer[],
   dayKey: (at: Date) => string,
   today: string,
+  options: { restDay?: boolean } = {},
 ) {
   // A device clock may run ahead (the API accepts up to 24 h): such an answer appears once its day has come.
   const answers = allAnswers.filter((a) => dayKey(a.at) <= today);
@@ -165,7 +218,7 @@ export function computeHistory(
   const month = days.slice(-30);
   const passed = month.reduce((n, d) => n + d.retentionPassed, 0);
   const reviews = month.reduce((n, d) => n + d.retentionReviews, 0);
-  const streak = streaks(new Set(buckets.keys()), today);
+  const streak = streaks(new Set(buckets.keys()), today, options);
   const firstReviewDay = [...buckets.keys()].reduce<string | null>(
     (min, k) => (min === null || k < min ? k : min),
     null,

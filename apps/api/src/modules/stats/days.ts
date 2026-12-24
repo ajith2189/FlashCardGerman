@@ -45,3 +45,19 @@ export function weekStart(key: string): string {
   const weekday = (new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7;
   return addDays(key, -weekday);
 }
+
+/** "2026-12-21" (any day of the week) -> "2026-W52". The ISO year is the year of the week's Thursday. */
+export function isoWeekOf(key: string): string {
+  const thursday = addDays(weekStart(key), 3);
+  const year = thursday.slice(0, 4);
+  const days = (Date.parse(thursday) - Date.parse(`${year}-01-01`)) / 86_400_000;
+  return `${year}-W${String(Math.floor(days / 7) + 1).padStart(2, '0')}`;
+}
+
+/** The Monday of an ISO week "2026-W52", or null if the year has no such week. */
+export function mondayOf(week: string): string | null {
+  const [year, number] = week.split('-W');
+  // 4 January is always in week 1.
+  const monday = addDays(weekStart(`${year}-01-04`), (Number(number) - 1) * 7);
+  return isoWeekOf(monday) === week ? monday : null;
+}

@@ -67,15 +67,15 @@ describe('streaks', () => {
   const days = (...d: string[]) => new Set(d);
   it('stay alive while today is still open and end after a missed day', () => {
     const s = days('2026-03-27', '2026-03-28', '2026-03-29');
-    expect(streaks(s, '2026-03-29')).toEqual({ current: 3, longest: 3 });
-    expect(streaks(s, '2026-03-30')).toEqual({ current: 3, longest: 3 });
-    expect(streaks(s, '2026-03-31')).toEqual({ current: 0, longest: 3 });
-    expect(streaks(days(), '2026-03-31')).toEqual({ current: 0, longest: 0 });
+    expect(streaks(s, '2026-03-29')).toMatchObject({ current: 3, longest: 3 });
+    expect(streaks(s, '2026-03-30')).toMatchObject({ current: 3, longest: 3 });
+    expect(streaks(s, '2026-03-31')).toMatchObject({ current: 0, longest: 3 });
+    expect(streaks(days(), '2026-03-31')).toMatchObject({ current: 0, longest: 0 });
   });
   it('reports the longest run separately', () => {
     expect(
       streaks(days('2026-01-01', '2026-01-02', '2026-01-03', '2026-01-10'), '2026-01-10'),
-    ).toEqual({ current: 1, longest: 3 });
+    ).toMatchObject({ current: 1, longest: 3 });
   });
 });
 
@@ -155,6 +155,7 @@ const answer = (at: string, over: Partial<Answer> = {}): Answer => ({
   at: new Date(at),
   durationMs: null,
   stateBefore: 'review',
+  stateAfter: 'review',
   ...over,
 });
 
@@ -192,7 +193,7 @@ describe('computeHistory (hand-counted fixture)', () => {
     expect(h.weeks.at(-2)).toMatchObject({ start: '2026-03-23', reviews: 3, retention: null });
     expect(h.retention30).toEqual({ passed: 9, reviews: 11, ratio: null }); // below 20
     expect(h.time).toEqual({ totalMs: 64_000, timedReviews: 2, cappedReviews: 1 });
-    expect(h.streak).toEqual({ current: 1, longest: 1 });
+    expect(h.streak).toMatchObject({ current: 1, longest: 1 });
     expect(h.firstReviewDay).toBe('2026-03-28');
   });
 

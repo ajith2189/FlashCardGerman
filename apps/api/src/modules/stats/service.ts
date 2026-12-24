@@ -4,7 +4,7 @@ import {
   type CardMemory,
   type CardState,
   type UserSettings,
-  type StatsDetails,
+  type StatsPageData,
   type StatsWord,
 } from '@gvs/shared';
 import { getScheduler, validTimeZone } from '@gvs/study';
@@ -16,6 +16,7 @@ import {
   computeHistory,
   rankForgotten,
   rankHardest,
+  type CardRow,
   type WordCounts,
 } from './compute.js';
 import { createDayKey } from './days.js';
@@ -84,34 +85,44 @@ export async function loadAnswers(db: Db, userId: string): Promise<Answer[]> {
   return answersFromLog(events, initial, await getScheduler());
 }
 
+/** Notes the user can still see: not deleted, in a deck that is not deleted. */
+const activeNotes = (userId: string) =>
+  and(
+    eq(note.ownerId, userId),
+    isNull(note.deletedAt),
+    eq(deck.ownerId, userId),
+    isNull(deck.deletedAt),
+  );
+
+/** The user's current cards. Shared by the statistics and the weekly report. */
+export async function loadCards(db: Db, userId: string): Promise<CardRow[]> {
+  return db
+    .select({
+      noteId: card.noteId,
+      state: card.state,
+      due: card.due,
+      scheduledDays: card.scheduledDays,
+      suspended: card.suspended,
+      isLeech: card.isLeech,
+    })
+    .from(card)
+    .innerJoin(note, eq(note.id, card.noteId))
+    .innerJoin(deck, eq(deck.id, note.deckId))
+    .where(and(activeNotes(userId), eq(card.ownerId, userId), isNull(card.deletedAt)));
+}
+
 export function createStatsService(db: Db, getSettings: (userId: string) => Promise<UserSettings>) {
   return {
-    async details(userId: string, now = new Date()): Promise<StatsDetails> {
+    async details(userId: string, now = new Date()): Promise<StatsPageData> {
       const settings = await getSettings(userId);
       const dayKey = createDayKey(settings.timeZone, settings.dayStartHour);
       const today = dayKey(now);
 
-      const history = computeHistory(await loadAnswers(db, userId), dayKey, today);
+      const history = computeHistory(await loadAnswers(db, userId), dayKey, today, {
+        restDay: settings.streakRestDay,
+      });
 
-      const active = and(
-        eq(note.ownerId, userId),
-        isNull(note.deletedAt),
-        eq(deck.ownerId, userId),
-        isNull(deck.deletedAt),
-      );
-      const cardRows = await db
-        .select({
-          noteId: card.noteId,
-          state: card.state,
-          due: card.due,
-          scheduledDays: card.scheduledDays,
-          suspended: card.suspended,
-          isLeech: card.isLeech,
-        })
-        .from(card)
-        .innerJoin(note, eq(note.id, card.noteId))
-        .innerJoin(deck, eq(deck.id, note.deckId))
-        .where(and(active, eq(card.ownerId, userId), isNull(card.deletedAt)));
+      const cardRows = await loadCards(db, userId);
       const cards = computeCards(cardRows, dayKey, today);
 
       const levels = await db
@@ -122,7 +133,7 @@ export function createStatsService(db: Db, getSettings: (userId: string) => Prom
         })
         .from(note)
         .innerJoin(deck, eq(deck.id, note.deckId))
-        .where(active)
+        .where(activeNotes(userId))
         .groupBy(note.cefrLevel)
         .orderBy(note.cefrLevel);
 
@@ -189,6 +200,16 @@ export function createStatsService(db: Db, getSettings: (userId: string) => Prom
           .sort((a, b) => b.lapses - a.lapses || (a.noteId < b.noteId ? -1 : 1))
           .flatMap(toWord),
         limits: { ...LIMITS },
+        streak: {
+          restDayOn: settings.streakRestDay,
+          restDays: history.streak.restDays,
+          usedThisWeek: history.streak.usedThisWeek,
+        },
+        learnedWords: new Set(
+          cardRows
+            .filter((c) => c.state === 'review' || c.state === 'relearning')
+            .map((c) => c.noteId),
+        ).size,
       };
     },
   };
