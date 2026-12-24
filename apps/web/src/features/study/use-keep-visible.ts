@@ -37,13 +37,13 @@ export function useKeepVisible(ref: RefObject<HTMLElement | null>): number {
         if (by !== 0) window.scrollBy({ top: by });
       });
     };
+    // Not on focusout: a tap on a button below would move that button away before the click arrives. The closing
+    // keyboard resizes the viewport anyway.
     viewport.addEventListener('resize', update);
     field.addEventListener('focusin', update);
-    field.addEventListener('focusout', update);
     return () => {
       viewport.removeEventListener('resize', update);
       field.removeEventListener('focusin', update);
-      field.removeEventListener('focusout', update);
     };
   }, [ref]);
   return covered;
