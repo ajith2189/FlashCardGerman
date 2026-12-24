@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -280,6 +281,65 @@ describe('anki import', () => {
     );
     expect(replayed.stability).toBeCloseTo(reviewed.stability, 10);
     expect(replayed.due).toBe(reviewed.due.toISOString());
+  });
+
+  it('keeps the imported schedule when a late answer arrives and is undone', async () => {
+    const reviews: [number, number, number, number, number][] = [
+      [at, 3, 100, 0, 2500],
+      [at + day, 4, 100, 1, 2500],
+      [at + 2 * day, 0, 0, 4, 0], // reset to new
+      [at + 3 * day, 3, 100, 0, 2500],
+      [at + 4 * day, 3, 100, 1, 2500],
+    ];
+    const j = await staged(
+      user,
+      'apkg',
+      buildApkg({
+        format: 'anki21',
+        notes: [{ fields: ['gut', 'good', '', ''], reviews: { 1: reviews } }],
+      }),
+    );
+    await commit(user, j.id, { importHistory: true });
+    const [imported] = await t.db.select().from(card).where(eq(card.ownerId, user.id));
+    expect(imported).toMatchObject({ direction: 'en_to_de', reps: 2 });
+    const logs = await t.db
+      .select()
+      .from(reviewLog)
+      .where(eq(reviewLog.cardId, imported!.id))
+      .orderBy(reviewLog.reviewedAt);
+    expect(logs.map((l) => l.kind)).toEqual([
+      'import',
+      'import',
+      'manual_reset',
+      'import',
+      'import',
+    ]);
+    expect(logs.every((l) => l.stateBefore)).toBe(true);
+
+    const late = randomUUID();
+    const answer = await user.agent.post('/api/study/reviews').send({
+      clientReviewId: late,
+      cardId: imported!.id,
+      rating: 'again',
+      reviewedAt: new Date(at + 3.5 * day).toISOString(),
+    });
+    expect(answer.body.memory).toMatchObject({ reps: 3 }); // still counts from the reset
+    await user.agent.post('/api/study/reviews/undo').send({
+      clientReviewId: randomUUID(),
+      undoesClientReviewId: late,
+      at: new Date().toISOString(),
+    });
+    const [restored] = await t.db.select().from(card).where(eq(card.id, imported!.id));
+    for (const k of [
+      'due',
+      'stability',
+      'difficulty',
+      'reps',
+      'lapses',
+      'state',
+      'lastReview',
+    ] as const)
+      expect(restored![k], k).toEqual(imported![k]);
   });
 
   it('leaves out note types that are switched off, and refuses unknown fields', async () => {
