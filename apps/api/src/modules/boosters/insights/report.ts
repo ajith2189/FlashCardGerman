@@ -197,6 +197,7 @@ export function computeReport(input: ReportInput): WeeklyReport {
         .size,
       newCards: input.cards.filter((c) => c.state === 'new' && !c.suspended).length,
       newCardsPerDay: settings.newCardsPerDay,
+      desiredRetention: settings.desiredRetention,
     },
   };
   // `history` ends with this week, so the first review day is only known if it is not later than that.

@@ -91,7 +91,12 @@ export const weeklyReportSchema = z.object({
     busiest: z.object({ date: day, due: count }).nullable(),
   }),
   /** Where the user stands today; the reasons of the suggestion refer to it. */
-  now: z.object({ leeches: count, newCards: count, newCardsPerDay: count }),
+  now: z.object({
+    leeches: count,
+    newCards: count,
+    newCardsPerDay: count,
+    desiredRetention: z.number(),
+  }),
   suggestion: z.enum(SUGGESTIONS),
   /** The fewest answers behind each "not enough data". */
   limits: z.object({ retention: count, category: count, comparison: count, articles: count }),

@@ -4,7 +4,7 @@ import type {
   ImageCandidate,
   RecommendationItem,
   RecommendationList,
-  StatsDetails,
+  StatsPageData as StatsDetails,
   StatsWord,
 } from '@gvs/shared';
 import { api } from '@/lib/api';
@@ -20,10 +20,24 @@ export const useStats = () =>
   useQuery({
     queryKey: ['stats', 'details'],
     queryFn: () => api<StatsDetails>('GET', '/api/stats/details'),
+    // Without a connection it fails at once instead of loading for ever, and tries again when there is one.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 
 const recommendationsKey = (category: string) => ['recommendations', category] as const;
 const LIMIT = 8;
+const previewKey = ['recommendations-preview'] as const;
+
+/** The first few ideas for the dashboard. They change slowly, so a visit now and then is enough to load them. */
+export const useRecommendationPreview = (enabled: boolean) =>
+  useQuery({
+    queryKey: previewKey,
+    queryFn: () => api<RecommendationList>('GET', '/api/stats/recommendations?limit=3'),
+    enabled,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
 
 export function useRecommendations(category: string) {
   const qc = useQueryClient();
@@ -63,12 +77,16 @@ export function useRecommendations(category: string) {
           invalidateContent(),
           qc.invalidateQueries({ queryKey: ['stats'] }),
           qc.invalidateQueries({ queryKey: ['study'] }),
+          qc.invalidateQueries({ queryKey: previewKey }),
         ]);
       },
     }),
     dismiss: useMutation({
       mutationFn: (id: string) => api('POST', `/api/stats/recommendations/${id}/dismiss`, {}),
-      onSuccess: (_res, id) => setStatus(id, 'dismissed'),
+      onSuccess: (_res, id) => {
+        setStatus(id, 'dismissed');
+        return qc.invalidateQueries({ queryKey: previewKey });
+      },
     }),
   };
 }
