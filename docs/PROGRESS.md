@@ -190,3 +190,31 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 
 - CI failed on the first two pushes of this day. The statistics e2e test added "Zug" to the dictionary, and `add.spec.ts` expected "Zug" to be unknown. It only shows when both browsers share one database, as in CI. The word is now an invented one. Local runs with one database per browser do not find such leaks: before a push, run the affected specs once with both projects in one run.
 - Transaction ids are shared by all databases of a Postgres server, so an open transaction of another test run makes a sync pull repeat rows (correct behaviour). The sync tests now wait for older transactions.
+
+## 2026-12-24: Wave 4, study-card boosters merged
+
+**Cards (`docs/worklogs/cards.md`)**
+
+- Typing mode with a marked difference and a suggested rating (never submitted by itself), gap cards from example sentences, difficult words (memory hook, split, pause), shadowing with recordings that stay on the device, separable verbs marked in examples, and a verb-form table from the dictionary.
+
+**Integration (main agent)**
+
+- A difficult word leaves the list once it is learned (stability of at least 21 days) and returns when it is forgotten again. Before, the flag was permanent (this replaces decision 6 in `docs/worklogs/study.md`). The rule is `leechAfter` in `packages/study`, used by online answers, offline sync and imports.
+- Own voice recordings are also deleted at sign-out on pages without a service worker.
+- The dictionary importer keeps personal forms that equal the infinitive ("wir gehen"), which the verb table needs.
+
+**Not verified:** voice recording in any WebKit (Playwright has no recorder there) and on a real iPad, the on-screen keyboard of a real iPad, a live AI provider.
+
+## 2026-12-24: Wave 4, text reader and word families merged
+
+**Reader (`docs/worklogs/reader.md`)**
+
+- `/reader` marks known, new, unclear and unlisted words in a pasted text, offers every reading of an ambiguous word, and makes cards with the exact sentence. Word pages show related words and compound parts. The text is not stored on the server.
+
+**Integration (main agent)**
+
+- Errors in the log no longer contain values: Drizzle puts the query parameters (words, e-mail addresses) into the error message. `lib/logger.ts` now logs only statement, code and stack, for every route and job.
+- Importers run `ANALYZE` at the end. The first analysis after a bulk load once took 9.6 s; missing statistics are the likely cause, but this was not measured again with a large dictionary.
+- The reader's text is removed at sign-out. A value ticked as checked becomes the user's statement, as on the Add page.
+
+**Not verified:** a real Wiktionary import, a live AI provider, a real iPad.

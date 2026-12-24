@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { GermanNoun } from '@/components/ui/article';
 import { Button } from '@/components/ui/button';
 import { Alert, Card } from '@/components/ui/card';
+import { GermanSentence, SeparableLegend } from '@/features/boosters/cards/german-sentence';
 import { CardNoteTools } from '@/features/boosters/cards/note-tools';
 import { ReaderNoteTools } from '@/features/boosters/reader/note-tools';
 import { MediaPanel } from '@/features/media/media-panel';
@@ -29,6 +30,7 @@ export function NotePage() {
       </Alert>
     );
   const n = note.data;
+  const highlight = settings.data?.separableHighlight ?? false;
   return (
     <div className="space-y-6">
       <Link
@@ -84,7 +86,9 @@ export function NotePage() {
             <ul className="space-y-3">
               {n.examples.map((e) => (
                 <li key={e.id}>
-                  <p lang="de">{e.german}</p>
+                  <p lang="de">
+                    <GermanSentence text={e.german} word={n} highlight={highlight} />
+                  </p>
                   <p className="text-sm text-muted">{e.english}</p>
                   {e.licence && (
                     <p className="text-xs text-muted">
@@ -94,6 +98,11 @@ export function NotePage() {
                 </li>
               ))}
             </ul>
+            <SeparableLegend
+              sentences={n.examples.map((e) => e.german)}
+              word={n}
+              highlight={highlight}
+            />
           </section>
         )}
       </Card>
