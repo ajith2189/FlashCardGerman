@@ -268,3 +268,14 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
 - **Imported pictures** are private to the owner, are not shown to people a deck is shared with, and are not stored offline.
 - **Articles and plurals** are copied only when the file states them. Gaps stay empty and flagged.
 - **`GET /api/exports/anki`** returns a text file for Anki's "Import File", not an `.apkg`.
+
+## ADR-022: Learning boosters (2026-12-24)
+
+- **Practice never changes a schedule.** Trainers, drills and typed answers write to `booster_result`; only a rating of a study card writes to `review_log`. A typed answer suggests a rating, and the user gives it.
+- **Gap cards are cards of their own** with a snapshot of the sentence, so a later edit of the note does not change what was learned. A gap needs a form that the note or the dictionary confirms.
+- **Difficult words recover.** The leech flag goes once stability reaches 21 days and comes back when the card is forgotten again (`leechAfter` in `packages/study`).
+- **The text reader never decides an ambiguous word.** Every reading is offered. Relations based only on spelling are called "possibly related", and compounds are split only if every part is a dictionary word and the article fits.
+- **Pasted texts and own voice recordings stay on the device** and are removed at sign-out. A sentence goes to the AI provider only when the user asks for its translation.
+- **Rest days are derived, not stored.** With the setting on, the first missed day of an ISO week does not end a streak and does not count.
+- **Weekly report:** same functions as the statistics page, exactly one suggestion by written rules, no AI.
+- **Logs contain no user values.** Failed queries are logged with statement, code and stack only.
