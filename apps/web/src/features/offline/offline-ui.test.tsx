@@ -219,7 +219,8 @@ describe('statusText', () => {
   const s = engine.getStatus();
   it('is silent when all is well and precise otherwise', () => {
     expect(statusText({ ...s, online: true })).toBeNull();
-    expect(statusText({ ...s, online: true, pending: 2 })).toBe('2 answers waiting to sync…');
+    // Every answer waits for a moment: a message would make the page jump each time.
+    expect(statusText({ ...s, online: true, pending: 2 })).toBeNull();
     expect(statusText({ ...s, online: false, pending: 1 })).toMatch(
       /^Offline\. 1 answer waiting to sync/,
     );

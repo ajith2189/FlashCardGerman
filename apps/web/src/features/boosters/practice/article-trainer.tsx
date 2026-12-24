@@ -75,7 +75,9 @@ export function ArticleTrainer({ settings }: { settings: UserSettings }) {
       {run === 0 ? (
         <StartCard
           deckId={deckId}
-          onDeck={(id) => setParams(id ? { deck: id } : {}, { replace: true })}
+          onDeck={(id) =>
+            setParams(id ? { deck: id } : {}, { replace: true, preventScrollReset: true })
+          }
           onStart={() => setRun(1)}
         >
           <p>
@@ -203,7 +205,7 @@ function Question({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!settings.keyboardShortcuts || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const article = ARTICLES[['1', '2', '3'].indexOf(e.key)];
       if (article) choose(article);
     };
@@ -214,7 +216,8 @@ function Question({
   const { homonyms } = item;
   const alsoRight = item.accepted.filter((a) => a !== (correct ? chosen : item.article));
   // Something to read: the user decides when to go on.
-  const goOnAlone = correct && homonyms.length === 0 && alsoRight.length === 0;
+  const goOnAlone =
+    settings.practiceAutoNext && correct && homonyms.length === 0 && alsoRight.length === 0;
   useEffect(() => {
     if (!goOnAlone) return;
     const t = setTimeout(() => onNext(true), NEXT_AFTER_MS);
@@ -285,7 +288,13 @@ function Question({
         {shown && (
           <>
             <p className="text-lg">
-              {correct ? '✓ Right: ' : `✗ Not “${chosen}”. It is `}
+              {correct ? (
+                '✓ Right: '
+              ) : (
+                <>
+                  ✗ Not “<span lang="de">{chosen}</span>”. It is{' '}
+                </>
+              )}
               <GermanNoun article={shown} word={item.german} colored={settings.articleColors} />
               {!correct && '.'}
             </p>

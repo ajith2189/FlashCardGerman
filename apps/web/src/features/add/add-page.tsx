@@ -6,6 +6,7 @@ import type { FieldProvenance, GenerationPreview, Note } from '@gvs/shared';
 import { Alert, Card, PageHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
+import { useFocusError } from '@/lib/use-focus-error';
 import { ApiError, api } from '@/lib/api';
 import { useDecks, useInvalidateContent } from '@/lib/decks';
 import { Chip } from '@/features/decks/note-card';
@@ -52,6 +53,7 @@ function Draft({
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
+  const form = useFocusError<HTMLFormElement>(errors, formError);
   const [saving, setSaving] = useState(false);
 
   const set = (k: keyof Form) => (e: { target: { value: string } }) =>
@@ -145,7 +147,7 @@ function Draft({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <form ref={form} onSubmit={submit} className="space-y-5" noValidate>
       {preview.degraded && <Alert tone="warning">{preview.degradedReason}</Alert>}
       {d.duplicates.length > 0 && (
         <Alert tone="warning">
@@ -153,7 +155,6 @@ function Draft({
           can still add it.
         </Alert>
       )}
-      {formError && <Alert tone="danger">{formError}</Alert>}
       <SelectField label="Type" value={f.wordType} onChange={set('wordType')}>
         {WORD_TYPES.map((t) => (
           <option key={t}>{t}</option>
@@ -279,6 +280,7 @@ function Draft({
       )}
 
       {pending.length > 0 && <Alert tone="warning">Please check: {pending.join(', ')}.</Alert>}
+      {formError && <Alert tone="danger">{formError}</Alert>}
       <Button type="submit" size="lg" loading={saving} disabled={pending.length > 0}>
         Save note
       </Button>
@@ -384,8 +386,12 @@ export function AddPage() {
       {saved && (
         <Card className="space-y-5">
           <Alert tone="success">
-            Saved “{saved.article ? `${saved.article} ` : ''}
-            {saved.german}”.
+            Saved “
+            <span lang="de">
+              {saved.article ? `${saved.article} ` : ''}
+              {saved.german}
+            </span>
+            ”.
           </Alert>
           <h2 className="text-xl font-semibold">Audio and image (optional)</h2>
           <MediaPanel

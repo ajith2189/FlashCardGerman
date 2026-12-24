@@ -22,7 +22,7 @@ export function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" />
-      <nav aria-label="Settings sections" className="mb-6 flex gap-2 overflow-x-auto">
+      <nav aria-label="Settings sections" className="-mx-1 mb-6 flex gap-2 overflow-x-auto p-1">
         {tabs.map((t) => (
           <NavLink
             key={t.to}

@@ -30,18 +30,26 @@ export function Button({
   className,
   children,
   disabled,
+  onClick,
   ...rest
 }: ButtonProps) {
   return (
     <button
       className={cn(
-        'inline-flex min-w-11 items-center justify-center gap-2 rounded-xl font-medium transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex min-w-11 items-center justify-center gap-2 rounded-xl font-medium transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,
       )}
-      disabled={disabled || loading}
+      disabled={disabled}
+      // Not `disabled` while loading: that would take the focus away from the button.
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
+      onClick={(e) => {
+        if (loading)
+          e.preventDefault(); // also stops the form from being sent twice
+        else onClick?.(e);
+      }}
       {...rest}
     >
       {loading && (

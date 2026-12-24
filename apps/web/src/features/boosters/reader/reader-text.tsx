@@ -117,8 +117,8 @@ export function ReaderText({
     <div
       lang="de"
       role="group"
-      aria-label="Your text. Use the left and right arrow keys to move from word to word."
-      className="space-y-4 text-lg leading-7 break-words"
+      aria-labelledby="reader-text-label"
+      className="space-y-4 text-lg leading-10 break-words"
       onClick={onClick}
       onKeyDown={onKeyDown}
     >

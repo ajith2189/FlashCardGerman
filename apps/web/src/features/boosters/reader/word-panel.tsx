@@ -225,9 +225,13 @@ export function WordPanel({
       {saved ? (
         <div ref={savedMessage} tabIndex={-1} className="space-y-4">
           <Alert tone="success">
-            Saved “{saved.article ? `${saved.article} ` : ''}
-            {saved.german}”.{' '}
-            <Link to={`/notes/${saved.id}`} className="underline">
+            Saved “
+            <span lang="de">
+              {saved.article ? `${saved.article} ` : ''}
+              {saved.german}
+            </span>
+            ”.{' '}
+            <Link to={`/notes/${saved.id}`} className="inline-flex min-h-11 items-center underline">
               Open the card
             </Link>
           </Alert>

@@ -58,8 +58,12 @@ function Reader({ userId }: { userId: string }) {
   const clear = () => {
     qc.removeQueries({ queryKey: ['reader', userId] });
     setState({ ...emptyReader, deckId: state.deckId, hideCommon: state.hideCommon });
+    focusInput();
   };
-  const edit = () => update({ reading: false });
+  const edit = () => {
+    update({ reading: false });
+    focusInput();
+  };
 
   if (state.reading && analysis.data)
     return (
@@ -97,7 +101,7 @@ function Reader({ userId }: { userId: string }) {
               onChange={(e) => update({ text: e.target.value, reading: false })}
               aria-describedby="reader-hint"
               aria-invalid={tooLong || undefined}
-              className="block w-full rounded-xl border border-border bg-surface p-3.5 text-base leading-7 focus-visible:border-accent aria-[invalid=true]:border-danger"
+              className="block w-full rounded-xl border border-control bg-surface p-3.5 text-base leading-7 focus-visible:border-accent aria-[invalid=true]:border-danger"
             />
             <p
               id="reader-hint"
@@ -142,6 +146,14 @@ const LEGEND_TEXT: Record<(typeof LEGEND)[number], string> = {
   ambiguous: 'unclear',
   missing: 'not in the dictionary',
 };
+
+/** The panel is drawn after this event. */
+const focusPanel = () =>
+  requestAnimationFrame(() =>
+    document.getElementById('reader-panel-title')?.focus({ preventScroll: true }),
+  );
+const focusInput = () =>
+  requestAnimationFrame(() => document.getElementById('reader-input')?.focus());
 
 function Reading({
   state,
@@ -232,10 +244,7 @@ function Reading({
   const select = useCallback((index: number) => {
     setCurrent(index);
     setSelected(index);
-    // The panel is drawn after this event.
-    requestAnimationFrame(() =>
-      document.getElementById('reader-panel-title')?.focus({ preventScroll: true }),
-    );
+    focusPanel();
   }, []);
   const close = () => {
     setSelected(-1);
@@ -244,13 +253,14 @@ function Reading({
   const from = selected >= 0 ? selected : current;
   const anyMarked = tokens.some((t) => isMarked(marks[t.word]));
   /** Focus stays on the button, so that it can be pressed again. */
-  const go = (step: 1 | -1) => {
+  const go = (step: 1 | -1, fromPanel = false) => {
     // Nothing chosen yet: the first new word counts, too.
     const next = findMarked(tokens, marks, selected < 0 && step === 1 ? from - 1 : from, step);
     if (next === null) return;
     setCurrent(next);
     setSelected(next);
     const t = tokens[next]!;
+    if (fromPanel) return focusPanel();
     setAnnouncement(`${text.slice(t.start, t.end)}, ${markLabel[marks[t.word]!]}`);
   };
 
@@ -350,6 +360,9 @@ function Reading({
               No new words left in this text.
             </Alert>
           )}
+          <p id="reader-text-label" className="sr-only">
+            Your text. Use the left and right arrow keys to move from word to word.
+          </p>
           <Card>
             <ReaderText
               text={text}
@@ -401,7 +414,8 @@ function Reading({
               onDeckChange={(deckId) => update({ deckId })}
               onSaved={onSaved}
               onClose={close}
-              onNext={anyMarked ? () => go(1) : null}
+              // The panel is replaced together with the button, so the focus moves to the new word.
+              onNext={anyMarked ? () => go(1, true) : null}
             />
           ) : (
             <p className="text-muted">Choose a word in the text to see what it means.</p>

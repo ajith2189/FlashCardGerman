@@ -47,7 +47,7 @@ it('searches and attaches a recording for one example sentence', async () => {
   expect(within(section).queryByText('Has a recording')).toBeNull();
   expect(screen.getAllByText('Has a recording')).toHaveLength(1);
   await user.click(within(section).getByRole('button', { name: /Find a recording/ }));
-  await user.click(await within(section).findByRole('button', { name: 'Use this recording' }));
+  await user.click(await within(section).findByRole('button', { name: /^Use this recording/ }));
   expect(await within(section).findByText(/Audio attached/)).toBeInTheDocument();
   expect(new URL(calls[0]!.url, 'http://x').searchParams.get('text')).toBe('Das Brot ist frisch.');
   expect(new URL(calls[0]!.url, 'http://x').searchParams.get('kind')).toBe('sentence');

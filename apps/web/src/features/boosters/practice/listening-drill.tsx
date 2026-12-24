@@ -35,7 +35,9 @@ export function ListeningDrill({ settings }: { settings: UserSettings }) {
       {run === 0 ? (
         <StartCard
           deckId={deckId}
-          onDeck={(id) => setParams(id ? { deck: id } : {}, { replace: true })}
+          onDeck={(id) =>
+            setParams(id ? { deck: id } : {}, { replace: true, preventScrollReset: true })
+          }
           onStart={() => setRun(1)}
         >
           <p>

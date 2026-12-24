@@ -154,6 +154,8 @@ export function PreferencesSettings() {
               ['showImages', 'Show images on cards'],
               ['reverseCardsByDefault', 'Create reverse cards (German → English) by default'],
               ['reminders', 'Study reminders'],
+              ['keyboardShortcuts', 'Keyboard shortcuts for ratings and answers (1 to 4, Z)'],
+              ['practiceAutoNext', 'Practice goes on by itself after a right answer'],
             ] as const
           ).map(([name, label]) => (
             <label key={name} className="flex min-h-11 items-center gap-3">

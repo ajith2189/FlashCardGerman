@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/card';
 import { WeeklyReportCard } from '@/features/boosters/insights/weekly-report-card';
 import { useStats } from '@/features/stats/api';
 import { useMe, useSettings } from '@/lib/auth';
+import { usePageTitle } from '@/lib/page-title';
 import { useOfflineEngine, useSyncStatus } from '@/lib/offline/hooks';
 import { TodayCard } from './today-card';
 import { WeekCard } from './week-card';
@@ -16,6 +17,7 @@ function greeting(date = new Date()) {
 
 /** What to do today comes first; everything below it is optional reading. */
 export function DashboardPage() {
+  usePageTitle('Home');
   const me = useMe();
   const settings = useSettings();
   const stats = useStats();

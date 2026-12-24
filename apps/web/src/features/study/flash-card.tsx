@@ -34,7 +34,16 @@ function GermanWord({ note, colored }: { note: Note; colored: boolean }) {
   );
 }
 
-function NoteImage({ note, onError }: { note: Note; onError?: () => void }) {
+function NoteImage({
+  note,
+  alt = '',
+  onError,
+}: {
+  note: Note;
+  /** Only when the picture is the question itself; elsewhere the word stands next to it. */
+  alt?: string;
+  onError?: () => void;
+}) {
   const unavailable = useUnavailableMedia(note.imageAssetId);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (unavailable)
@@ -50,7 +59,7 @@ function NoteImage({ note, onError }: { note: Note; onError?: () => void }) {
     <img
       src={note.imageUrl}
       referrerPolicy="no-referrer"
-      alt=""
+      alt={alt}
       className="mx-auto max-h-48 rounded-xl object-contain sm:max-h-64"
       onError={() => {
         setFailedUrl(note.imageUrl);
@@ -106,7 +115,15 @@ export function CardFront({
   const imageIsPrompt = withImage && Boolean(note.imageUrl) && !unavailable && !imageFailed;
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      {withImage && <NoteImage note={note} onError={() => setImageFailed(true)} />}
+      {withImage && (
+        <NoteImage
+          note={note}
+          alt={
+            layout === 'image_only' && !card.cloze && !germanFirst ? `Picture: ${note.english}` : ''
+          }
+          onError={() => setImageFailed(true)}
+        />
+      )}
       {card.cloze ? (
         // Always with its sentence, also on "image only": the picture alone does not say which form is missing.
         <>
@@ -122,7 +139,9 @@ export function CardFront({
         </div>
       ) : (
         (layout !== 'image_only' || !imageIsPrompt) && (
-          <p className="text-3xl font-medium sm:text-4xl">{note.english}</p>
+          <p className="max-w-full text-3xl font-medium wrap-anywhere sm:text-4xl">
+            {note.english}
+          </p>
         )
       )}
       {!typing && <p className="text-sm text-muted">Tap to reveal</p>}
@@ -238,9 +257,9 @@ export function CardBack({
 
       {examples.length > 0 && (
         <section aria-label="Examples">
-          <h3 className="mb-2 text-sm font-medium text-muted">
+          <h2 className="mb-2 text-sm font-medium text-muted">
             Examples{note.cefrLevel ? ` (${note.cefrLevel})` : ''}
-          </h3>
+          </h2>
           <ul className="space-y-3">
             {examples.map((ex, i) => (
               <li key={i} className="flex items-start gap-2">

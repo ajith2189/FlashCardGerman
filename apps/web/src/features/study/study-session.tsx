@@ -37,6 +37,10 @@ const isInteractive = (el: EventTarget | null) =>
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** The English question, read out when the card gets the focus. German is left to the text itself, with its language. */
+const questionText = (card: StudyCard) =>
+  card.direction === 'en_to_de' ? `: ${card.note.english}` : '';
+
 export function StudySession({
   cards,
   settings,
@@ -59,7 +63,6 @@ export function StudySession({
   const shownAt = useRef(0);
   const rated = useRef<string | null>(null); // card id that already received its rating (swipe XOR button)
   const surface = useRef<HTMLDivElement>(null);
-  const showButton = useRef<HTMLButtonElement>(null);
   const now = useMemo(() => new Date(), [current?.cardId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const expected = settings.typingMode && current ? expectedAnswer(current) : null;
@@ -73,9 +76,24 @@ export function StudySession({
 
   useEffect(() => {
     shownAt.current = Date.now();
+    // The card gets the focus, so that a screen reader reads the question; space reveals the answer.
     // When the answer is typed, the field takes the focus itself.
-    if (!typing) showButton.current?.focus();
+    if (!typing) surface.current?.focus({ preventScroll: true });
   }, [current?.cardId, typing]);
+
+  // The buttons that switch to the previous card and back disappear or are disabled by that.
+  const wasPrevious = useRef(false);
+  useEffect(() => {
+    if (wasPrevious.current !== state.viewingPrevious)
+      surface.current?.focus({ preventScroll: true });
+    wasPrevious.current = state.viewingPrevious;
+  }, [state.viewingPrevious]);
+
+  const finished = state.total > 0 && !current;
+  const completeHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (finished) completeHeading.current?.focus();
+  }, [finished]);
 
   const reveal = useCallback(() => {
     if (!current || state.revealed || state.viewingPrevious) return;
@@ -162,10 +180,10 @@ export function StudySession({
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         reveal();
-      } else if (['1', '2', '3', '4'].includes(e.key)) {
+      } else if (settings.keyboardShortcuts && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault(); // the next card may focus its field, which must not get this key
         rate((['again', 'hard', 'good', 'easy'] as const)[Number(e.key) - 1]!);
-      } else if (e.key === 'z' || e.key === 'Z') {
+      } else if (settings.keyboardShortcuts && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();
         undo();
       } else if (e.key === 'ArrowLeft') {
@@ -177,7 +195,7 @@ export function StudySession({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [reveal, rate, undo, state.viewingPrevious]);
+  }, [reveal, rate, undo, state.viewingPrevious, settings.keyboardShortcuts]);
 
   const status = (
     <div aria-live="polite" className="min-h-6 text-sm text-muted">
@@ -223,7 +241,13 @@ export function StudySession({
     const counts = ratingCounts(state.answered);
     return (
       <Card className="space-y-4 text-center">
-        <h2 className="text-xl font-semibold">Session complete</h2>
+        <h2
+          ref={completeHeading}
+          tabIndex={-1}
+          className="text-xl font-semibold focus:outline-none"
+        >
+          Session complete
+        </h2>
         <p>
           You reviewed {state.answered.length} card{state.answered.length === 1 ? '' : 's'}.
         </p>
@@ -299,7 +323,9 @@ export function StudySession({
         dx={swipe.dx}
         dragging={swipe.dragging}
         hint={hint}
-        aria-label={showBack ? 'Answer side of the card' : 'Question side of the card'}
+        aria-label={
+          showBack ? 'Answer side of the card' : `Question side of the card${questionText(shown)}`
+        }
         role="group"
         onClick={() => {
           if (swipe.wasDragged()) return;
@@ -349,7 +375,8 @@ export function StudySession({
           />
           <p className="text-center text-xs text-muted">
             Swipe left = {ratingLabel[settings.swipeLeft]}, right ={' '}
-            {ratingLabel[settings.swipeRight]}. Keys 1 to 4 rate, Z undoes.
+            {ratingLabel[settings.swipeRight]}.
+            {settings.keyboardShortcuts && ' Keys 1 to 4 rate, Z undoes.'}
           </p>
         </>
       ) : (
@@ -371,7 +398,6 @@ export function StudySession({
             />
           )}
           <button
-            ref={showButton}
             type="button"
             onClick={reveal}
             aria-keyshortcuts="Space"

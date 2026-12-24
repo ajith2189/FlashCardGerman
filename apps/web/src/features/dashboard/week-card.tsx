@@ -26,7 +26,7 @@ export function WeekCard({ stats }: { stats: StatsDetails }) {
           </h2>
           <p className="text-2xl font-semibold">{plural(summary.streakDays, 'day')}</p>
         </div>
-        <ol aria-label="This week" className="flex gap-1.5 sm:gap-3">
+        <ol aria-label="This week" className="flex flex-wrap gap-1.5 sm:gap-3">
           {Array.from({ length: 7 }, (_, i) => {
             const date = addDays(monday, i);
             const n = reviews.get(date) ?? 0;

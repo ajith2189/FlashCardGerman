@@ -20,6 +20,10 @@ export const userSettingsSchema = z.object({
   audioRate: z.number().min(0.5).max(1.5).default(1),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   reminders: z.boolean().default(false),
+  /** Single keys without a modifier (1 to 4, Z) in study and practice. Speech input can press them by accident. */
+  keyboardShortcuts: z.boolean().default(true),
+  /** Practice goes to the next question by itself after a right answer. */
+  practiceAutoNext: z.boolean().default(true),
   /* Learning boosters (Phase 9). Each one can be switched off; see BOOSTER_SETTINGS in schemas/boosters.ts. */
   articleTrainer: z.boolean().default(true),
   /** Type the German answer on English → German cards instead of only revealing it. */

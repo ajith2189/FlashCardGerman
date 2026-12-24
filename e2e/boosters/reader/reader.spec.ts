@@ -138,7 +138,9 @@ test('read a text, turn a word into a card and keep the place', async ({ page },
   await panel.getByLabel('English translation of the sentence').fill('Two hospitals are new.');
   const before = await later.evaluate((e) => e.getBoundingClientRect().top);
   await panel.getByRole('button', { name: 'Save card' }).click();
-  await expect(panel.getByText(/Saved “das Krankenhaus”/)).toBeVisible();
+  await expect(
+    panel.getByRole('status').filter({ hasText: 'Saved “das Krankenhaus”' }),
+  ).toBeVisible();
   await expect(later).toHaveAttribute('data-mark', 'known');
   await expect(reading.getByRole('button', { name: 'Krankenhaus', exact: true })).toHaveAttribute(
     'data-mark',

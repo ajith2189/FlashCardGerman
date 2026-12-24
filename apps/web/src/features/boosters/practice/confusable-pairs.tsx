@@ -261,7 +261,7 @@ function PairCard({
             onChange={(e) => setText(e.target.value)}
             rows={2}
             maxLength={1000}
-            className="block w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-base"
+            className="block w-full rounded-xl border border-control bg-surface px-3.5 py-2.5 text-base"
           />
         </label>
         {save.error && <Alert tone="danger">{save.error.message}</Alert>}

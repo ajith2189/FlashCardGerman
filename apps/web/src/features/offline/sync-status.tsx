@@ -33,7 +33,8 @@ export function statusText(s: SyncStatus): string | null {
     case 'storage':
       return 'This device has no storage left for more pictures and audio.';
   }
-  return waiting ? `${waiting}…` : null;
+  // Online, answers wait for a moment only. A message here would push the study card down after every answer.
+  return null;
 }
 
 /** Answers the server refused for good, with the reason, until the user has seen them. */

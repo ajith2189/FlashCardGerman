@@ -29,9 +29,10 @@ export function useSwipe(onSwipe: (direction: SwipeDirection) => void, enabled: 
 
   const handlers: SwipeHandlers = {
     onPointerDown(e) {
+      // First of all: after a swipe the next card is not swipeable yet, but a tap on it must count.
+      dragged.current = false;
       if (!enabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       start.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
-      dragged.current = false;
     },
     onPointerMove(e) {
       const s = start.current;

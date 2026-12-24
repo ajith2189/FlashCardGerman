@@ -52,7 +52,7 @@ export function TypingForm({
             spellCheck={false}
             enterKeyHint="done"
             aria-describedby={hint ? 'typed-answer-hint' : undefined}
-            className="block min-h-14 w-full min-w-0 rounded-xl border border-border bg-surface px-3.5 text-xl text-text focus-visible:border-accent"
+            className="block min-h-14 w-full min-w-0 rounded-xl border border-control bg-surface px-3.5 text-xl text-text focus-visible:border-accent"
           />
           <Button type="submit" size="lg" disabled={!value.trim()}>
             Check

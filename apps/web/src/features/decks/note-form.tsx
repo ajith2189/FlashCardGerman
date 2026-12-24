@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectField, TextField } from '@/components/ui/field';
+import { useFocusError } from '@/lib/use-focus-error';
 import { ApiError } from '@/lib/api';
 import { checkDuplicates, useDecks, useNoteMutations } from '@/lib/decks';
 
@@ -62,6 +63,7 @@ function NoteForm({ onClose, deckId, note }: Omit<Props, 'open'>) {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
+  const form = useFocusError<HTMLFormElement>(errors, formError);
   const [dupe, setDupe] = useState<string>();
 
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) =>
@@ -127,7 +129,12 @@ function NoteForm({ onClose, deckId, note }: Omit<Props, 'open'>) {
 
   return (
     <>
-      <form onSubmit={submit} className="max-h-[70dvh] space-y-4 overflow-y-auto pr-1" noValidate>
+      <form
+        ref={form}
+        onSubmit={submit}
+        className="max-h-[70dvh] space-y-4 overflow-y-auto p-1"
+        noValidate
+      >
         {formError && <Alert tone="danger">{formError}</Alert>}
         <SelectField label="Deck" value={deckChoice} onChange={set('deckId')} error={errors.deckId}>
           {decks.data?.map((d) => (

@@ -260,7 +260,7 @@ describe('reader page', () => {
       'The houses are old.',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
-    expect(await screen.findByText(/Saved “das Haus”/)).toBeInTheDocument();
+    await waitFor(() => expect(document.body).toHaveTextContent('Saved “das Haus”.'));
     expect(sent('/api/generation/commit')[0]!.body).toMatchObject({
       deckId: 'deck-2',
       german: 'Haus',

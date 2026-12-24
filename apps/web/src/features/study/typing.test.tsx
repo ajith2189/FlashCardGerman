@@ -137,7 +137,7 @@ describe('typing mode', () => {
     const user = userEvent.setup();
     setup([makeCard()]);
     field().blur();
-    await user.click(screen.getByRole('group', { name: 'Question side of the card' }));
+    await user.click(screen.getByRole('group', { name: /^Question side of the card/ }));
     expect(field()).toHaveFocus();
     expect(screen.queryByText('Brot')).not.toBeInTheDocument();
   });
@@ -213,7 +213,7 @@ describe('gap cards', () => {
         frontLayout,
         typingMode: false,
       });
-      const front = screen.getByRole('group', { name: 'Question side of the card' });
+      const front = screen.getByRole('group', { name: /^Question side of the card/ });
       expect(front).toHaveTextContent(/Ich kaufe ein\s+\./);
       expect(within(front).getByRole('img', { name: 'gap' })).toBeInTheDocument();
       expect(front).toHaveTextContent('I buy a loaf.');

@@ -39,7 +39,8 @@ export function ShareDialog({
   }
 
   async function makeLink() {
-    const created = await createLink.mutateAsync(7);
+    const created = await createLink.mutateAsync(7).catch(() => null);
+    if (!created) return; // the message is shown below
     setNewLink(`${window.location.origin}/share/${created.token}`);
   }
 
@@ -95,7 +96,7 @@ export function ShareDialog({
               readOnly
               value={newLink}
               onFocus={(e) => e.target.select()}
-              className="mt-2 w-full rounded-lg border border-border bg-surface px-2 py-2 text-sm"
+              className="mt-2 min-h-11 w-full rounded-lg border border-control bg-surface px-2 py-2 text-sm"
               aria-label="Share link"
             />
           </Alert>
@@ -108,7 +109,11 @@ export function ShareDialog({
                 className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm"
               >
                 <span>Expires {new Date(l.expiresAt).toLocaleDateString()}</span>
-                <Button variant="ghost" onClick={() => revokeLink.mutate(l.id)}>
+                <Button
+                  variant="ghost"
+                  onClick={() => revokeLink.mutate(l.id)}
+                  aria-label={`Revoke the link that expires ${new Date(l.expiresAt).toLocaleDateString()}`}
+                >
                   Revoke
                 </Button>
               </li>
@@ -116,6 +121,9 @@ export function ShareDialog({
           </ul>
         )}
       </div>
+      {(unshare.isError || createLink.isError || revokeLink.isError) && (
+        <Alert tone="danger">That did not work. Please try again.</Alert>
+      )}
       <div className="flex justify-end">
         <Button variant="ghost" onClick={onClose}>
           Done

@@ -6,6 +6,7 @@ import { Alert, Card, PageHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { SelectField, TextField } from '@/components/ui/field';
+import { announce } from '@/lib/announce';
 import { useDeck, useDeckMutations, useDecks, useNoteMutations, useNotes } from '@/lib/decks';
 import type { NoteFilters } from '@/lib/decks';
 import { NoteFormDialog } from './note-form';
@@ -31,14 +32,18 @@ function EditDeckDialog({
   const reverseOn = reverse ?? d.reverseEnabled;
 
   async function save() {
-    await update.mutateAsync({
-      id: d.id,
-      name: name ?? d.name,
-      description: description ?? d.description ?? '',
-      reverseEnabled: reverseOn,
-    });
-    if (reverseOn && !d.reverseEnabled) await reverseCards.mutateAsync(d.id);
-    onClose();
+    try {
+      await update.mutateAsync({
+        id: d.id,
+        name: name ?? d.name,
+        description: description ?? d.description ?? '',
+        reverseEnabled: reverseOn,
+      });
+      if (reverseOn && !d.reverseEnabled) await reverseCards.mutateAsync(d.id);
+      onClose();
+    } catch {
+      // The message is shown above the buttons.
+    }
   }
 
   return (
@@ -63,6 +68,9 @@ function EditDeckDialog({
           </span>
         </span>
       </label>
+      {(update.isError || reverseCards.isError) && (
+        <Alert tone="danger">Could not save the settings. Please try again.</Alert>
+      )}
       <div className="flex justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           Cancel
@@ -81,7 +89,12 @@ function BulkBar({ ids, deckId, onDone }: { ids: string[]; deckId: string; onDon
   const [tags, setTags] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const run = async (action: Record<string, unknown>) => {
-    await bulk.mutateAsync({ noteIds: ids, ...action } as never);
+    try {
+      await bulk.mutateAsync({ noteIds: ids, ...action } as never);
+    } catch {
+      return; // the message is shown in the bar, and the selection stays
+    }
+    announce(`Done: ${ids.length} ${ids.length === 1 ? 'note' : 'notes'}.`);
     onDone();
   };
   const tagList = tags
@@ -91,11 +104,12 @@ function BulkBar({ ids, deckId, onDone }: { ids: string[]; deckId: string; onDon
 
   return (
     <Card
-      className="sticky bottom-24 z-10 space-y-3 lg:bottom-4"
+      className="space-y-3 sm:sticky sm:bottom-24 sm:z-10 lg:bottom-4"
       role="region"
       aria-label="Bulk actions"
     >
       <p className="font-medium">{ids.length} selected</p>
+      {bulk.isError && <Alert tone="danger">That did not work. Please try again.</Alert>}
       <div className="flex flex-wrap items-end gap-3">
         <SelectField
           label="Move to"
@@ -286,6 +300,7 @@ export function DeckPage() {
           <div className="flex items-center justify-between">
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input
+                id="select-all-notes"
                 type="checkbox"
                 className="size-5"
                 checked={selected.size === notes.data.items.length}
@@ -338,9 +353,18 @@ export function DeckPage() {
         </>
       )}
       {selected.size > 0 && (
-        <BulkBar ids={[...selected]} deckId={id} onDone={() => setSelected(new Set())} />
+        <BulkBar
+          ids={[...selected]}
+          deckId={id}
+          onDone={() => {
+            setSelected(new Set());
+            // The bar disappears together with the button that was pressed.
+            document.getElementById('select-all-notes')?.focus();
+          }}
+        />
       )}
 
+      {remove.isError && <Alert tone="danger">Could not delete the deck.</Alert>}
       <NoteFormDialog open={adding} onClose={() => setAdding(false)} deckId={id} />
       <NoteFormDialog
         open={Boolean(editing)}
@@ -357,8 +381,12 @@ export function DeckPage() {
         loading={remove.isPending}
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
-          await remove.mutateAsync(id);
-          navigate('/decks');
+          try {
+            await remove.mutateAsync(id);
+            navigate('/decks');
+          } catch {
+            setDeleting(false);
+          }
         }}
       />
     </div>

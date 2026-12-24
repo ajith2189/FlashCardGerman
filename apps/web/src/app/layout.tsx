@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { StudyReminder } from '@/features/offline/study-reminder';
 import { OfflineStatus } from '@/features/offline/sync-status';
@@ -22,12 +23,21 @@ const nav = [
  */
 export function AppLayout() {
   const me = useMe();
-  const studying = useLocation().pathname.startsWith('/study');
+  const { pathname } = useLocation();
+  const studying = pathname.startsWith('/study');
+  const main = useRef<HTMLElement>(null);
+  const shownPath = useRef(pathname);
+  // A link inside the page disappears with it. Without this the focus would start again at the top of the document.
+  useEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    if (document.activeElement === document.body) main.current?.focus({ preventScroll: true });
+  }, [pathname]);
   const settings = useSettings(Boolean(me.data));
   useTheme(settings.data?.theme);
 
   return (
-    <div className="min-h-dvh lg:flex">
+    <div className="min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:flex">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded-lg focus:bg-surface focus:p-2"
@@ -65,7 +75,9 @@ export function AppLayout() {
 
       <main
         id="main"
-        className="mx-auto w-full max-w-5xl px-4 pb-28 sm:px-6 lg:pb-10"
+        ref={main}
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl px-4 pb-28 focus:outline-none sm:px-6 lg:pb-10"
         style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}
       >
         <OfflineStatus />

@@ -1,5 +1,6 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Outlet, ScrollRestoration } from 'react-router';
+import { Announcer } from '@/lib/announce';
 import { ErrorPage, NotFoundPage } from './error-page';
 import { AppLayout } from './layout';
 import { RedirectIfAuthed, RequireAdmin, RequireAuth } from './guards';
@@ -32,6 +33,13 @@ const page =
 
 export const router = createBrowserRouter([
   {
+    element: (
+      <>
+        <ScrollRestoration />
+        <Announcer />
+        <Outlet />
+      </>
+    ),
     errorElement: <ErrorPage />,
     hydrateFallbackElement: <p className="p-6 text-muted">Loading…</p>,
     children: [

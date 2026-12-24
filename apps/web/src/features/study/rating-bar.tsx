@@ -37,7 +37,7 @@ export function RatingBar({
               'flex min-h-16 flex-col items-center justify-center rounded-xl border px-1 py-2 font-medium transition-colors select-none hover:brightness-95',
               rating === 'again' && 'min-h-20 text-lg',
               tone,
-              rating === suggested && 'outline-2 outline-offset-2 outline-accent',
+              rating === suggested && 'ring-2 ring-accent ring-offset-2 ring-offset-bg',
             )}
           >
             <span>{label}</span>

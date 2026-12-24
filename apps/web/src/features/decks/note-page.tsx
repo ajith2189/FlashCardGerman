@@ -9,7 +9,8 @@ import { ReaderNoteTools } from '@/features/boosters/reader/note-tools';
 import { MediaPanel } from '@/features/media/media-panel';
 import { useSettings } from '@/lib/auth';
 import { useNote } from '@/lib/decks';
-import { CardStates, Chip } from './note-card';
+import { usePageTitle } from '@/lib/page-title';
+import { CardStates, Chip, noteTitle } from './note-card';
 import { NoteFormDialog } from './note-form';
 
 /** One word with everything that belongs to it: forms, examples, recordings, picture and learning tools. */
@@ -18,6 +19,7 @@ export function NotePage() {
   const note = useNote(id);
   const settings = useSettings();
   const [editing, setEditing] = useState(false);
+  usePageTitle(note.data && noteTitle(note.data));
 
   if (note.isPending) return <p className="text-muted">Loading…</p>;
   if (note.isError)
@@ -42,7 +44,7 @@ export function NotePage() {
       <Card className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-3xl font-semibold tracking-tight">
+            <h1 className="text-3xl font-semibold tracking-tight wrap-anywhere hyphens-auto">
               {n.article ? (
                 <GermanNoun
                   article={n.article}

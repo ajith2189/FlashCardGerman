@@ -174,7 +174,13 @@ function Question({
         {chosen && (
           <>
             <p className="text-lg font-semibold">
-              {correct ? '✓ Right' : `✗ It is “${label(q.target)}”`}
+              {correct ? (
+                '✓ Right'
+              ) : (
+                <>
+                  ✗ It is “<span lang="de">{label(q.target)}</span>”
+                </>
+              )}
             </p>
             {q.options.map((w) => (
               <p key={w.noteId}>

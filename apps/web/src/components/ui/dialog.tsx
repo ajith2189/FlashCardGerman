@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from './button';
 
@@ -28,13 +28,34 @@ export function Dialog({
     }
   }, [open]);
 
+  // A dialog that is removed while it is open gives the focus back only if it is closed first.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el?.open && typeof el.close === 'function') el.close();
+    };
+  }, []);
+
+  /** A text selection that is dragged out of a field ends on the backdrop, but does not mean "close". */
+  const pressedBackdrop = useRef(false);
+  const changed = useRef(false);
+  useEffect(() => {
+    if (open) changed.current = false;
+  }, [open]);
+
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onClick={(e) => {
         // click on the backdrop (the dialog element itself) closes it
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current && pressedBackdrop.current && !changed.current) onClose();
+      }}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === ref.current;
+      }}
+      onInput={() => {
+        changed.current = true; // typed text is only given up with Cancel or Escape
       }}
       aria-labelledby="dialog-title"
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card bg-surface p-0 text-text shadow-card backdrop:bg-black/40"

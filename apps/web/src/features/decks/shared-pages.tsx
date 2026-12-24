@@ -55,6 +55,7 @@ export function SharedDeckPage() {
         </div>
       </div>
       {copyShared.isError && <Alert tone="danger">Could not copy the deck.</Alert>}
+      {leaveShared.isError && <Alert tone="danger">Could not remove the deck.</Alert>}
       <TextField label="Search" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
       {notes.data && <NotesList notes={notes.data.items} />}
       {notes.data?.items.length === 0 && <Card>No notes.</Card>}
@@ -65,8 +66,12 @@ export function SharedDeckPage() {
         confirmLabel="Remove"
         onClose={() => setLeaving(false)}
         onConfirm={async () => {
-          await leaveShared.mutateAsync(id);
-          navigate('/decks');
+          try {
+            await leaveShared.mutateAsync(id);
+            navigate('/decks');
+          } catch {
+            setLeaving(false);
+          }
         }}
       />
     </div>

@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react
 import { cn } from '@/lib/cn';
 
 const controlClass =
-  'block w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger';
+  'block w-full min-h-11 rounded-xl border border-control bg-surface px-3.5 text-base text-text placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger';
 
 interface FieldProps {
   label: string;
@@ -60,13 +60,18 @@ export const SelectField = forwardRef<
         id={selectId}
         className={controlClass}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined}
         {...rest}
       >
         {children}
       </select>
-      {hint && !error && <p className="text-sm text-muted">{hint}</p>}
+      {hint && !error && (
+        <p id={`${selectId}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
       {error && (
-        <p className="text-sm text-danger" role="alert">
+        <p id={`${selectId}-error`} className="text-sm text-danger" role="alert">
           {error}
         </p>
       )}

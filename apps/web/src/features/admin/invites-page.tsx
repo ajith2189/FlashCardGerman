@@ -109,7 +109,11 @@ export function InvitesPage() {
                 </p>
               </div>
               {i.status === 'active' && (
-                <Button variant="ghost" onClick={() => revoke.mutate(i.id)}>
+                <Button
+                  variant="ghost"
+                  onClick={() => revoke.mutate(i.id)}
+                  aria-label={`Revoke ${i.note ? `the invite “${i.note}”` : `the invite that expires ${new Date(i.expiresAt).toLocaleDateString()}`}`}
+                >
                   Revoke
                 </Button>
               )}

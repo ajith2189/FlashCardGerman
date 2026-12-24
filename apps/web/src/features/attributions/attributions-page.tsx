@@ -52,7 +52,12 @@ export function AttributionsPage() {
           <li key={s.name}>
             <Card>
               <h2 className="font-semibold">
-                <a href={s.url} className="underline" rel="noreferrer noopener" target="_blank">
+                <a
+                  href={s.url}
+                  className="inline-flex min-h-11 items-center underline"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
                   {s.name}
                 </a>
               </h2>

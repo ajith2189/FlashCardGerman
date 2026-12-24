@@ -107,7 +107,7 @@ export function MemoryHookEditor({ note }: { note: Note }) {
             maxLength={500}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="block w-full rounded-xl border border-border bg-surface p-3 text-base text-text"
+            className="block w-full rounded-xl border border-control bg-surface p-3 text-base text-text"
           />
           {isAi && (
             <p className="text-sm text-muted">

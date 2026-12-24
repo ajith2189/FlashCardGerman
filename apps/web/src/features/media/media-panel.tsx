@@ -84,14 +84,24 @@ function AudioSection({
         <Alert>No human recording with a clear licence was found for “{german}”.</Alert>
       )}
       <ul className="space-y-3">
-        {list?.map((c) => (
+        {list?.map((c, i) => (
           <li key={c.candidateId} className="space-y-2 rounded-xl bg-surface-muted p-3">
-            <audio controls preload="none" src={c.previewUrl} className="w-full" />
+            <audio
+              controls
+              preload="none"
+              src={c.previewUrl}
+              aria-label={`Recording ${i + 1} of “${german}”`}
+              className="w-full"
+            />
             <p className="text-sm">
               {c.attribution} <Chip>{c.licence}</Chip>{' '}
               {c.ncLicence && <Chip tone="warning">Non-commercial</Chip>}
             </p>
-            <Button loading={busy === c.candidateId} onClick={() => attach(c)}>
+            <Button
+              loading={busy === c.candidateId}
+              onClick={() => attach(c)}
+              aria-label={`Use this recording: number ${i + 1}`}
+            >
               Use this recording
             </Button>
           </li>
@@ -157,18 +167,22 @@ function ImageSection({ noteId, english }: { noteId: string; english: string }) 
       {done && <Alert tone="success">Image attached. {done}</Alert>}
       {list?.length === 0 && <Alert>No image with a clear licence was found.</Alert>}
       <ul className="grid gap-3 sm:grid-cols-2">
-        {list?.map((c) => (
+        {list?.map((c, i) => (
           <li key={c.candidateId} className="space-y-2 rounded-xl bg-surface-muted p-3">
             <img
               src={c.thumbUrl}
-              alt={c.altText ?? ''}
+              alt={c.altText || `Picture ${i + 1}`}
               loading="lazy"
               className="h-36 w-full rounded-lg object-cover"
             />
             <p className="text-sm">
               {c.attribution} <Chip>{c.licence}</Chip>
             </p>
-            <Button loading={busy === c.candidateId} onClick={() => attach(c)}>
+            <Button
+              loading={busy === c.candidateId}
+              onClick={() => attach(c)}
+              aria-label={`Use this image: ${c.altText || `number ${i + 1}`}`}
+            >
               Use this image
             </Button>
           </li>

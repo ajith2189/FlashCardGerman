@@ -36,7 +36,7 @@ test('add vocabulary: degraded draft needs the user to fill and confirm the gaps
   await page.getByLabel('I checked this translation').check();
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.getByText(`Saved “der ${WORD}”`)).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: `Saved “der ${WORD}”` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find a human recording' })).toBeVisible();
 
   await page.goto('/decks');
