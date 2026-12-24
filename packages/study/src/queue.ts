@@ -5,6 +5,22 @@ export function isLeech(lapses: number, threshold = 8): boolean {
   return lapses >= threshold;
 }
 
+/** Stability (days) from which a card counts as learned; the same border as "mature" in the statistics. */
+export const RECOVERED_STABILITY_DAYS = 21;
+
+/**
+ * The leech flag after an answer. It stays while the card is weak, even if the threshold is raised, and goes once the
+ * card has recovered. Forgetting the card again brings it back.
+ */
+export function leechAfter(
+  was: boolean,
+  memory: Pick<CardMemory, 'state' | 'stability' | 'lapses'>,
+  threshold?: number,
+): boolean {
+  if (memory.state === 'review' && memory.stability >= RECOVERED_STABILITY_DAYS) return false;
+  return was || isLeech(memory.lapses, threshold);
+}
+
 /** Suspended and soft-deleted cards are never offered (reviews of suspended cards are still accepted, ADR-011). */
 export function isStudyable(card: { suspended: boolean; deletedAt?: Date | null }): boolean {
   return !card.suspended && !card.deletedAt;

@@ -54,6 +54,27 @@ describe('kaikki parser', () => {
     expect(r.entry.forms.find((f) => f.role === 'genitive')?.form).toBe('Brotes');
   });
 
+  it('keeps a personal form that equals the infinitive (wir gehen), but not the infinitive itself', () => {
+    const r = parseKaikkiLine(
+      JSON.stringify({
+        word: 'gehen',
+        pos: 'verb',
+        lang_code: 'de',
+        forms: [
+          { form: 'gehen', tags: ['infinitive'] },
+          { form: 'gehen', tags: ['first-person', 'plural', 'present'] },
+          { form: 'geht', tags: ['present', 'singular', 'third-person'] },
+        ],
+        senses: [{ glosses: ['to go'] }],
+      }),
+      'en',
+    );
+    expect(r.kind === 'entry' && r.forms.map((f) => [f.form, f.tags])).toEqual([
+      ['gehen', ['first-person', 'plural', 'present']],
+      ['geht', ['present', 'singular', 'third-person']],
+    ]);
+  });
+
   it('never invents a gender: no tag or conflicting tags give null', () => {
     const none = parseKaikkiLine(
       JSON.stringify({ word: 'X', pos: 'noun', lang_code: 'de', senses: [{ glosses: ['x'] }] }),

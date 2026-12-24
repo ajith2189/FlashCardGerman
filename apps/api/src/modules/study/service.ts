@@ -11,7 +11,7 @@ import {
 } from '@gvs/shared';
 import {
   getScheduler,
-  isLeech,
+  leechAfter,
   newMemory,
   remainingAllowance,
   spreadSiblings,
@@ -334,7 +334,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           events.push({ kind: 'review', rating: input.rating, reviewedAt });
           after = scheduler.replay(events, row.createdAt, await loadBase(tx, userId, row.id));
         }
-        const leech = row.isLeech || isLeech(after.lapses, settings.leechThreshold);
+        const leech = leechAfter(row.isLeech, after, settings.leechThreshold);
 
         const [log] = await tx
           .insert(reviewLog)
@@ -431,7 +431,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           const events: ReplayEvent[] = remaining.map(toEvent);
           const base = await loadBase(tx, userId, row.id);
           const m = scheduler.replay(events, row.createdAt, base);
-          restored = { ...m, isLeech: isLeech(m.lapses, settings.leechThreshold) };
+          restored = { ...m, isLeech: leechAfter(false, m, settings.leechThreshold) };
         }
         if (remaining.length === 0 && !stored)
           restored = { ...newMemory(row.createdAt), isLeech: false };

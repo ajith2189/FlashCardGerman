@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isLeech,
+  leechAfter,
   isStudyable,
   remainingAllowance,
   spreadSiblings,
@@ -111,6 +112,18 @@ describe('queue helpers', () => {
     expect(isLeech(7)).toBe(false);
     expect(isLeech(8)).toBe(true);
     expect(isLeech(3, 3)).toBe(true);
+  });
+
+  it('clears a leech once the card has recovered, and flags it again when it is forgotten', () => {
+    const at = (state: 'review' | 'relearning', stability: number, lapses = 8) =>
+      ({ state, stability, lapses }) as const;
+    expect(leechAfter(false, at('relearning', 1))).toBe(true);
+    expect(leechAfter(true, at('review', 20.9))).toBe(true);
+    expect(leechAfter(true, at('review', 21))).toBe(false);
+    expect(leechAfter(false, at('relearning', 25, 9))).toBe(true);
+    // a raised threshold does not hide a word that is still weak
+    expect(leechAfter(true, at('review', 5, 8), 12)).toBe(true);
+    expect(leechAfter(false, at('review', 5, 7))).toBe(false);
   });
 
   it('skips suspended and deleted cards', () => {

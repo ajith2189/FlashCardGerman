@@ -5,7 +5,7 @@ import {
   type SyncPushResult,
   type UserSettings,
 } from '@gvs/shared';
-import { getScheduler, isLeech } from '@gvs/study';
+import { getScheduler, leechAfter } from '@gvs/study';
 import type { Db } from '../../db/client.js';
 import { card, reviewLog, syncRejection } from '../../db/schema.js';
 import { isUniqueViolation } from '../../lib/db-errors.js';
@@ -129,8 +129,8 @@ export function createPushService(db: Db, getSettings: (userId: string) => Promi
         row.createdAt,
         base,
       );
-      // A leech flag stays until the answer that caused it is undone (same rule as the study module).
-      const leech = isLeech(memory.lapses, settings.leechThreshold) || (row.isLeech && !undone);
+      // The flag stays until the card recovers or the answer that caused it is undone (as in the study module).
+      const leech = leechAfter(row.isLeech && !undone, memory, settings.leechThreshold);
 
       const current = memoryOf(row);
       const same =
