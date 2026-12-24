@@ -44,8 +44,10 @@ export interface StudyScheduler {
   /**
    * Rebuilds a card's memory from its event log: events are sorted by `reviewedAt` (stable for ties), a
    * `manual_reset` returns the card to "new". Used after an undo and for out-of-order (offline) events.
+   * `base` is the state the log starts from when that is not a new card (for example an imported schedule);
+   * events older than the base's last review are already part of it and are skipped.
    */
-  replay(events: readonly ReplayEvent[], createdAt: Date): CardMemory;
+  replay(events: readonly ReplayEvent[], createdAt: Date, base?: CardMemory): CardMemory;
 }
 
 type Fsrs = Awaited<ReturnType<typeof DefaultScheduler<'FSRS-6'>>>;
@@ -132,13 +134,14 @@ async function createScheduler(desiredRetention: number): Promise<StudyScheduler
       return { again: p.again.due, hard: p.hard.due, good: p.good.due, easy: p.easy.due };
     },
     review,
-    replay(events, createdAt) {
+    replay(events, createdAt, base) {
       const ordered = events
         .map((e, i) => ({ e, i }))
         .sort((a, b) => a.e.reviewedAt.getTime() - b.e.reviewedAt.getTime() || a.i - b.i)
         .map((x) => x.e);
-      let memory = newMemory(createdAt);
+      let memory = base ?? newMemory(createdAt);
       for (const ev of ordered) {
+        if (memory.lastReview && ev.reviewedAt.getTime() < Date.parse(memory.lastReview)) continue;
         if (ev.kind === 'manual_reset') memory = newMemory(ev.reviewedAt);
         else if (ev.rating) memory = review(memory, ev.rating, ev.reviewedAt);
       }

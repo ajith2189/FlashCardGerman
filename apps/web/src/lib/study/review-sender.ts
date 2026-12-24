@@ -2,12 +2,12 @@ import type { ReviewResult, SubmitReview, UndoReview } from '@gvs/shared';
 import { api, ApiError } from '../api';
 
 /**
- * How events reach the server. The Wave 3 offline queue replaces this with an IndexedDB-backed transport
- * (same interface); the study screen only talks to a `ReviewSender`.
+ * How events reach the server: `httpTransport` directly, `createOfflineTransport` through the device's own queue
+ * (lib/offline). The study screen only talks to a `ReviewSender`.
  */
 export interface ReviewTransport {
-  submitReview(review: SubmitReview): Promise<ReviewResult>;
-  undoReview(undo: UndoReview): Promise<ReviewResult>;
+  submitReview(review: SubmitReview): Promise<unknown>;
+  undoReview(undo: UndoReview): Promise<unknown>;
 }
 
 export const httpTransport: ReviewTransport = {

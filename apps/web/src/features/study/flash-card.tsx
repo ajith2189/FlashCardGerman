@@ -1,8 +1,9 @@
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import type { Rating, StudyCard, UserSettings } from '@gvs/shared';
 import { GermanNoun } from '@/components/ui/article';
 import { Chip } from '@/features/decks/note-card';
 import { cn } from '@/lib/cn';
+import { useUnavailableMedia } from '@/lib/offline/media-context';
 import { AudioButton } from './audio-button';
 
 type Note = StudyCard['note'];
@@ -25,15 +26,28 @@ function GermanWord({ note, colored }: { note: Note; colored: boolean }) {
   );
 }
 
-function NoteImage({ note }: { note: Note }) {
-  if (!note.imageAssetId || !note.imageUrl) return null;
+function NoteImage({ note, onError }: { note: Note; onError?: () => void }) {
+  const unavailable = useUnavailableMedia(note.imageAssetId);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (unavailable)
+    return (
+      <p className="text-center text-sm text-muted">
+        {unavailable.reason === 'licence'
+          ? `Picture not available offline because of its licence (${unavailable.licence}).`
+          : 'Picture not downloaded yet.'}
+      </p>
+    );
+  if (!note.imageAssetId || !note.imageUrl || failedUrl === note.imageUrl) return null;
   return (
     <img
       src={note.imageUrl}
       referrerPolicy="no-referrer"
       alt=""
       className="mx-auto max-h-48 rounded-xl object-contain sm:max-h-64"
-      onError={(e) => (e.currentTarget.hidden = true)}
+      onError={() => {
+        setFailedUrl(note.imageUrl);
+        onError?.();
+      }}
     />
   );
 }
@@ -53,10 +67,14 @@ export function CardFront({
 }) {
   const { note } = card;
   const germanFirst = card.direction === 'de_to_en';
-  const image = showImages && layout !== 'english_only' ? <NoteImage note={note} /> : null;
+  const unavailable = useUnavailableMedia(note.imageAssetId);
+  const [imageFailed, setImageFailed] = useState(false);
+  const withImage = showImages && layout !== 'english_only';
+  // "Image only" needs a picture that is really there; otherwise the card would have no question at all.
+  const imageIsPrompt = withImage && Boolean(note.imageUrl) && !unavailable && !imageFailed;
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      {image}
+      {withImage && <NoteImage note={note} onError={() => setImageFailed(true)} />}
       {germanFirst ? (
         <div className="flex items-center gap-3 text-3xl sm:text-4xl">
           <GermanWord note={note} colored={colored} />
@@ -65,7 +83,7 @@ export function CardFront({
           )}
         </div>
       ) : (
-        (layout !== 'image_only' || !image) && (
+        (layout !== 'image_only' || !imageIsPrompt) && (
           <p className="text-3xl font-medium sm:text-4xl">{note.english}</p>
         )
       )}

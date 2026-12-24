@@ -273,6 +273,7 @@ export function StudySession({
           />
         ) : (
           <CardFront
+            key={shown.cardId}
             card={shown}
             layout={settings.frontLayout}
             showImages={settings.showImages}
