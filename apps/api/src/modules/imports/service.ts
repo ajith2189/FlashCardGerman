@@ -712,7 +712,13 @@ export function createImportService(ctx: AppContext, limits: ImportLimits = DEFA
     } finally {
       if (!committed) for (const f of copied) await fs.rm(f, { force: true });
     }
-    if (committed) await files.removeJob(job.id);
+    if (committed) {
+      await files.removeJob(job.id);
+      // Until Postgres looks at the new rows by itself (about a minute), the study queue would take seconds.
+      await db
+        .execute(sql`analyze note, note_example, card, review_log`)
+        .catch((err: unknown) => logger.warn({ err }, 'statistics not refreshed after an import'));
+    }
   }
 
   // ---- job handler ------------------------------------------------------------------------------
