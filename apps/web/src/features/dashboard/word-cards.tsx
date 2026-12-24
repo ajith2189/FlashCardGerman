@@ -56,7 +56,7 @@ function WordCard({
   more: { to: string; label: string };
 }) {
   return (
-    <Card role="region" aria-label={title} className="min-w-0 space-y-2">
+    <Card role="region" aria-label={title} className="min-w-0 space-y-2 md:only:col-span-2">
       <h2 className="text-sm text-muted">{title}</h2>
       <ul className="divide-y divide-border">
         {words.map((w) => (

@@ -74,7 +74,7 @@ export function WeeklyReportView({ report: r }: { report: WeeklyReport }) {
                   ? `, most of them ${r.ahead.busiest.date === r.ahead.from ? 'today' : `on ${weekday(r.ahead.busiest.date)}`} (${count(r.ahead.busiest.due)})`
                   : ''
               }`}
-          <span className="text-muted"> (estimate)</span>
+          {r.ahead.due > 0 && <span className="text-muted"> (estimate)</span>}
         </Line>
       </ul>
 

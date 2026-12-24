@@ -202,8 +202,9 @@ test('weekly report and rest day follow the review log', async ({ page }) => {
   const saved = page.waitForResponse(
     (r) => r.url().endsWith('/api/me/settings') && r.request().method() === 'PATCH',
   );
-  await setting.check();
+  await setting.click();
   await saved;
+  await expect(setting).toBeChecked();
   await page.goto('/stats');
   await expect(streak).toContainText('longest: 6 days');
   await expect(streak).toContainText(/rest day/i);

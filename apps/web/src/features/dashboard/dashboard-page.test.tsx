@@ -44,7 +44,7 @@ function setup(
     const path = url.split('?')[0]!;
     calls.push(url);
     try {
-      return new Response(JSON.stringify(handlers[path]!()), { status: 200 });
+      return new Response(JSON.stringify(await handlers[path]!()), { status: 200 });
     } catch (err) {
       if (err instanceof TypeError) throw err;
       return new Response(JSON.stringify({ detail: 'It broke.' }), { status: 500 });
@@ -153,6 +153,19 @@ describe('today', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Streak and progress could not be loaded. It broke.',
     );
+  });
+
+  it('says that it is checking while the statistics are still on their way', async () => {
+    let answer: (s: StatsDetails) => void = () => {};
+    const slow = new Promise<StatsDetails>((resolve) => (answer = resolve));
+    const { calls } = setup({
+      handlers: { '/api/study/queue': () => queue(0, 0), '/api/stats/details': () => slow },
+    });
+    await waitFor(() => expect(calls.some((c) => c.includes('/queue'))).toBe(true));
+    await new Promise((r) => setTimeout(r, 50)); // the queue has been answered by now
+    expect(await today()).toHaveTextContent('Checking what is due today…');
+    answer(quiet());
+    expect(await screen.findByText(/Done for today/)).toBeVisible();
   });
 
   it('still shows what is due when the statistics fail, and can try again', async () => {
