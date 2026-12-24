@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AudioCandidate, ImageCandidate, MediaAsset } from '@gvs/shared';
+import type { AudioCandidate, Example, ImageCandidate, MediaAsset } from '@gvs/shared';
 import { Alert } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
@@ -13,10 +13,13 @@ function AudioSection({
   noteId,
   german,
   exampleId,
+  recorded = false,
 }: {
   noteId: string;
   german: string;
   exampleId?: string;
+  /** This text already has a recording; another one replaces it. */
+  recorded?: boolean;
 }) {
   const [list, setList] = useState<AudioCandidate[]>();
   const [busy, setBusy] = useState<string>();
@@ -59,12 +62,21 @@ function AudioSection({
   }
 
   return (
-    <section aria-label="Audio" className="space-y-3">
+    <section aria-label={exampleId ? `Recording of “${german}”` : 'Audio'} className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onClick={search}>
-          Find a human recording
+        <Button
+          variant="secondary"
+          onClick={search}
+          aria-label={exampleId ? `Find a recording of this sentence: ${german}` : undefined}
+        >
+          {exampleId ? 'Find a recording of this sentence' : 'Find a human recording'}
         </Button>
-        <span className="text-sm text-muted">Real recordings only. Speech is never generated.</span>
+        {recorded && <Chip tone="accent">Has a recording</Chip>}
+        {!exampleId && (
+          <span className="text-sm text-muted">
+            Real recordings only. Speech is never generated.
+          </span>
+        )}
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       {done && <Alert tone="success">Audio attached. {done}</Alert>}
@@ -166,19 +178,56 @@ function ImageSection({ noteId, english }: { noteId: string; english: string }) 
   );
 }
 
-/** Attach a human recording and/or an image to a saved note. Licence and author are always shown. */
+/** Recordings for the example sentences: only ones in which exactly that sentence is spoken are offered. */
+function ExampleRecordings({ noteId, examples }: { noteId: string; examples: ExampleRef[] }) {
+  if (examples.length === 0) return null;
+  return (
+    <section aria-label="Recordings of the example sentences" className="space-y-4">
+      <div>
+        <h2 className="font-semibold">Recordings of the example sentences</h2>
+        <p className="text-sm text-muted">
+          Used on your cards and in the listening drill. Only recordings of exactly this sentence
+          are found.
+        </p>
+      </div>
+      <ul className="space-y-5">
+        {examples.map((e) => (
+          <li key={e.id} className="space-y-2">
+            <p lang="de">{e.german}</p>
+            <AudioSection
+              noteId={noteId}
+              german={e.german}
+              exampleId={e.id}
+              recorded={e.audioAssetId !== null}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type ExampleRef = Pick<Example, 'id' | 'german' | 'audioAssetId'>;
+
+/**
+ * Attach a human recording and/or an image to a saved note, and with `examples` also recordings of its sentences.
+ * Licence and author are always shown.
+ */
 export function MediaPanel({
   noteId,
   german,
   english,
+  examples = [],
 }: {
   noteId: string;
   german: string;
   english: string;
+  examples?: ExampleRef[];
 }) {
   return (
     <div className="space-y-6">
       <AudioSection noteId={noteId} german={german} />
+      <ExampleRecordings noteId={noteId} examples={examples} />
       <ImageSection noteId={noteId} english={english} />
     </div>
   );
