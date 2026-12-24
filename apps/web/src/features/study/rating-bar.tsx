@@ -13,10 +13,13 @@ const RATINGS: Array<{ rating: Rating; label: string; key: string; tone: string 
 export function RatingBar({
   card,
   now,
+  suggested = null,
   onRate,
 }: {
   card: StudyCard;
   now: Date;
+  /** Marked after a typed answer. Only a hint: nothing is sent until the user chooses. */
+  suggested?: Rating | null;
   onRate: (rating: Rating) => void;
 }) {
   return (
@@ -28,18 +31,24 @@ export function RatingBar({
             key={rating}
             type="button"
             onClick={() => onRate(rating)}
-            aria-label={`${label}, next review in ${interval}`}
+            aria-label={`${label}, next review in ${interval}${rating === suggested ? ', suggested' : ''}`}
             aria-keyshortcuts={key}
             className={cn(
               'flex min-h-16 flex-col items-center justify-center rounded-xl border px-1 py-2 font-medium transition-colors select-none hover:brightness-95',
               rating === 'again' && 'min-h-20 text-lg',
               tone,
+              rating === suggested && 'outline-2 outline-offset-2 outline-accent',
             )}
           >
             <span>{label}</span>
             <span className="text-xs font-normal text-muted" aria-hidden>
               {interval}
             </span>
+            {rating === suggested && (
+              <span className="text-xs font-semibold" aria-hidden>
+                Suggested
+              </span>
+            )}
             <span className="sr-only">shortcut {key}</span>
           </button>
         );
