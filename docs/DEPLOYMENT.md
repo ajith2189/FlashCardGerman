@@ -1,6 +1,6 @@
 # Deployment
 
-> **Status:** Phase 1 draft. The Compose stack below has been verified locally (HTTPS via Caddy, API healthy, migrations on start, admin seed, login). The Raspberry Pi, Tailscale and cloud guides are tested end to end in Phase 10. Background and sources: [`RESEARCH.md` → Deployment](RESEARCH.md#deployment-hosting-and-ci) and ADR-015.
+> **Status (2026-12-24):** the Compose stack, HTTPS with the local CA, the dictionary import, backups, both kinds of restore and the password reset were tested with Docker on an amd64 machine. The Raspberry Pi, Tailscale and cloud sections are researched but **not tested**. Background and sources: [`RESEARCH.md` → Deployment](RESEARCH.md#deployment-hosting-and-ci) and ADR-015.
 
 ## Images
 
@@ -47,10 +47,10 @@ Open `https://SITE_ADDRESS`, sign in, and create invites under **Settings → In
 
 ## Dictionary data
 
-Without a dictionary, articles, plurals and verb forms have to be typed by hand. Put the files into `./data/lexicon` on the host. The API sees that folder read-only. Load them in this order; every step can be repeated.
+Without a dictionary, articles, plurals and verb forms have to be typed by hand. Put the files into `./data/lexicon` on the host. The API sees that folder read-only. Load them in this order; every step can be repeated. On a two-core machine the German edition took 6 to 13 minutes, the English one 3 minutes (only its German entries; the complete file takes longer to read) and Tatoeba 1 minute. The database then has about 1.4 GB. The app can be used meanwhile.
 
 ```bash
-mkdir -p data/lexicon && cd data/lexicon
+cd data/lexicon
 curl -LO https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz                    # 2.9 GB, English meanings
 curl -L -o de-wiktionary.jsonl.gz https://kaikki.org/dewiktionary/raw-wiktextract-data.jsonl.gz   # 0.3 GB
 t=https://downloads.tatoeba.org/exports/per_language
@@ -84,26 +84,20 @@ There are two kinds:
 - **Daily, automatic:** the `backup` container writes the database to `./backups/{daily,weekly,monthly}/` as `.sql.gz` files. It does not include stored media (recordings and imported pictures).
 - **Full, on demand:** `deploy/backup.sh` writes the database and the stored media to `./backups/manual/<time>/` and checks that both files can be read. Run it before every update, and regularly from cron, for example `0 3 * * 0 cd /path/to/FlashCardGerman && deploy/backup.sh`. Old folders are not deleted automatically.
 
+The folder `backups/` comes with the repository and belongs to you. If Docker created it on an older install, it belongs to root: run `sudo chown "$(id -u):$(id -g)" backups` once.
+
 The backup folder holds everything your friends have stored, so keep it closed to other users of the machine: `chmod 700 backups`.
 
 Copy backups off the device, for example with `rclone` or `rsync` to another machine. Keep `.env` safe as well, but separately: without `ENCRYPTION_KEY` the stored AI provider keys cannot be read.
 
-Restore a full backup (the stack has to be running):
+Restore (the stack has to be running):
 
 ```bash
-deploy/restore.sh backups/manual/YYYYMMDD-HHMMSS
+deploy/restore.sh backups/manual/YYYYMMDD-HHMMSS       # a full backup: database and media
+deploy/restore.sh backups/daily/gvs-YYYYMMDD.sql.gz    # a daily one: database only, the media stay as they are
 ```
 
-The script asks for confirmation, backs up the current state first, and loads the backup into a separate database before it replaces anything, so a damaged backup changes nothing.
-
-Restore a daily database backup (media stays as it is). Run `deploy/backup.sh` first, because this deletes the current database:
-
-```bash
-docker compose stop api
-docker compose exec -T postgres psql -U gvs -d postgres -c "DROP DATABASE IF EXISTS gvs WITH (FORCE);" -c "CREATE DATABASE gvs;"
-gunzip -c backups/daily/gvs-YYYYMMDD.sql.gz | docker compose exec -T postgres psql -U gvs -d gvs
-docker compose start api
-```
+The script checks the backup, asks for confirmation, backs up the current state, and loads the backup into a separate database before it replaces anything, so a damaged backup changes nothing. With a full dictionary this takes about a minute and a half.
 
 After a restore, installed apps download their offline decks again by themselves.
 
@@ -113,7 +107,7 @@ After a restore, installed apps download their offline decks again by themselves
 git pull && docker compose pull && docker compose up -d   # migrations run automatically on API start
 ```
 
-## Raspberry Pi 4/5 at home (outline; tested in Phase 10)
+## Raspberry Pi 4/5 at home (outline, not tested)
 
 1. **Hardware:** a Pi 5 (8 GB) is recommended; a Pi 4 (4 GB+) works. Boot from an SSD (NVMe HAT or USB 3), not an SD card, because Postgres writes constantly.
 2. **OS and Docker:** install 64-bit Raspberry Pi OS Lite (Trixie), then Docker Engine and the Compose plugin from Docker's Debian repository.
@@ -124,10 +118,10 @@ git pull && docker compose pull && docker compose up -d   # migrations run autom
    - No ports are opened on your router.
 5. **Alternative: Cloudflare Tunnel + Access.** Friends don't need to install anything, but you need your own domain on Cloudflare.
 
-## Low-cost cloud (outline; tested in Phase 10)
+## Low-cost cloud (outline, not tested)
 
 - **Same stack on a free VM:** Oracle Cloud Always Free Ampere (arm64; currently 2 OCPU / 12 GB). Run exactly the Compose stack above. Idle VMs can be reclaimed, so keep backups off-site.
-- **Managed alternative:** Koyeb free instance (Frankfurt) for the API + Neon free Postgres. This needs small changes (no Caddy, static hosting for the SPA) and is documented in Phase 10.
+- **Managed alternative:** Koyeb free instance (Frankfurt) for the API + Neon free Postgres. This needs small changes (no Caddy, static hosting for the SPA) and is not documented yet.
 
 ## Development in Codespaces
 

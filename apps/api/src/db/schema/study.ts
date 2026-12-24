@@ -48,6 +48,10 @@ export const reviewLog = pgTable(
     uniqueIndex('review_log_client_uq').on(t.userId, t.clientReviewId),
     index('review_log_user_time_idx').on(t.userId, t.reviewedAt),
     index('review_log_card_time_idx').on(t.cardId, t.reviewedAt),
+    // "Was this answer undone?" is asked for every counted answer; undo rows are rare.
+    index('review_log_undo_idx')
+      .on(t.userId, t.undoesReviewId)
+      .where(sql`${t.kind} = 'undo'`),
   ],
 );
 

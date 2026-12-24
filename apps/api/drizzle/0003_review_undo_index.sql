@@ -1,0 +1,1 @@
+CREATE INDEX "review_log_undo_idx" ON "review_log" USING btree ("user_id","undoes_review_id") WHERE "review_log"."kind" = 'undo';

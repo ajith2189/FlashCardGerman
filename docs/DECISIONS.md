@@ -292,3 +292,13 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
 6. **No password reset by e-mail.** The app sends no e-mail. `cli/reset-password.ts` sets a random password and ends all sessions; it needs access to the server.
 7. **Success messages are read out from one permanent region** (`lib/announce.tsx`), because screen readers often skip a region that appears together with its text.
 8. **Single-key shortcuts and automatic advance can be switched off** (WCAG 2.1.4 and 2.2.1).
+
+## ADR-024: What counts as a form, and words with the same spelling (2026-12-24)
+
+**Status:** accepted. The complete German and English Wiktionary data showed what the small test files did not.
+
+1. **A form needs a grammatical tag** (case, number, person, tense, comparison). Abbreviations, diminutives and male or female counterparts ("Bruder" for "Schwester") are other words. Forms are stored bare: "ich rufe an" becomes "rufe an" with its person.
+2. **Personal pronouns get no form table.** Their pages list each other's forms.
+3. **What was typed decides the reading:** first the article, then the capitals, then ordinary words before surnames.
+4. **The same spelling with another article or plural is another word.** Unless the article was typed, the user has to confirm it, and the app names the other word. The same applies to the plural ("Bank": Bänke, Banken). Sentences for such words are marked and not selected.
+5. **A separate form page belongs to the homonym whose table has that form.** Only if none has it, it is linked to all of them.

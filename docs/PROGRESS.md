@@ -231,3 +231,27 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - `contracts.test.ts` no longer lists unfinished routes, because none are left. It now checks that the booster routes need a session.
 
 **Not verified:** a real iPad, a screen reader. The thresholds behind the suggestions are judgement calls for the owner to review.
+
+## 2026-12-24: Wave 5 (Phase 10), hardening
+
+**Security and accessibility**
+
+- Both reviews are done and every finding is handled; decisions are in ADR-023. The serious one: one regular expression in the reader could stop the server for everybody. It is now linear, with a test.
+- New: `pnpm reset:password`, `docs/USER_GUIDE.md`, `docs/IPAD_CHECKLIST.md`, limits for containers and requests, announcements for screen readers, page titles, focus on the first error.
+
+**The production stack was run for real** (Docker Compose, amd64, fresh clone, complete data)
+
+- A lost database connection ended the API process. It now logs the error and reconnects; a restart of Postgres no longer restarts the API.
+- `backups/` was created by Docker as root, so `deploy/backup.sh` failed for a normal user. Both folders now come with the repository.
+- The documented restore of a daily backup deleted the database before it had read the file. `deploy/restore.sh` now takes daily files too: check, back up, load next to the live database, then replace. Tested with a damaged file, a refused confirmation, a full and a daily backup (about 1 min 20 s with 1.2 million forms). It also refreshes the database statistics: without them the first lookup took 10 s.
+
+**The complete dictionaries were imported** (193,753 German-edition and 96,255 English-edition entries, 1,244,635 forms, 392,972 sentences; no malformed line)
+
+- This showed wrong results that the small test files hid: "gehen" gave _das Gehen_, "See" silently gave _der See_, "Band" gave a surname, "Bruder" counted as a form of "Schwester". Fixed as described in ADR-024, each with a test.
+- Speed: lookups 30 to 350 ms, some first ones about 1 s; the reader with 20,000 characters about 60 ms after the first time. This answers the open 9.6 s question: missing statistics were the cause.
+
+- Statistics with 80,000 answers: 1.1 to 1.9 s per page, right after a bulk load. The study queue took 1.2 to 1.7 s there, because each counted answer searched the whole log for an undo. A new partial index (migration 0003) brings that case from 2.5 s to 0.13 s in a benchmark; normally the queue takes about 50 ms.
+
+**Look and feel:** screenshots of twelve pages at iPad landscape, iPad portrait and 320 px. No page is wider than the screen. Fixed: the empty progress bar looked full, the open settings tab could be out of sight, the week broke into two lines, and the deck filters pushed the words off a phone screen.
+
+**Not verified:** a real iPad and VoiceOver (use `docs/IPAD_CHECKLIST.md`), Raspberry Pi, Tailscale, cloud hosts, a live AI provider, a real Anki export, voice recording in Safari, the Leipzig frequency list.

@@ -15,6 +15,7 @@ Open **Add**, type a German word, phrase or sentence, and press **Prepare card**
 
 - Nothing is saved before you press **Save note**.
 - If the app is not sure, it says so and asks you to tick **I checked this…**. It never guesses an article or a plural.
+- Some words are spelled the same but are different words: der See (lake) and die See (sea). The app then names the other one. Type the word with its article to choose. Example sentences for such words are only added if you tick them.
 - After saving you can add a recording and a picture. Recordings are always spoken by real people. If there is none, the card stays silent.
 
 You can also write a note yourself: open a deck and choose **Add note**.
