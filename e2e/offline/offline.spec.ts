@@ -53,7 +53,28 @@ async function signIn(page: Page, server: PwaServer) {
   await expect(page.getByRole('heading', { name: /Ready for today/ })).toBeVisible();
   // The first page load installs the worker, which then takes control.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await expect.poll(() => rememberedUser(page)).toBe(true);
 }
+
+/** Whether the device knows user and settings, which is what lets the app open without a connection. */
+const rememberedUser = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const open = indexedDB.open('gvs-offline-session');
+        open.onerror = () => resolve(false);
+        // Not created yet: leave that to the app.
+        open.onupgradeneeded = () => open.transaction!.abort();
+        open.onsuccess = () => {
+          const db = open.result;
+          const get = db.transaction('identity').objectStore('identity').get('current');
+          get.onsuccess = () => {
+            db.close();
+            resolve(Boolean(get.result?.me && get.result?.settings));
+          };
+        };
+      }),
+  );
 
 const WORDS = [
   ['Brot', 'bread'],
@@ -124,6 +145,27 @@ test('is installable: manifest, icons and an app shell that opens offline', asyn
   await page.goto(`${server.url}/settings/offline`);
   await expect(page.getByRole('heading', { name: 'What works offline' })).toBeVisible();
   await expect(page.getByText(/^Offline\./)).toBeVisible();
+});
+
+test('opens offline even if the worker took over only after the sign-in', async ({
+  page,
+  server,
+}) => {
+  // A slow first visit: the user has signed in before the worker is installed, so it never saw the sign-in.
+  await page.addInitScript(() => {
+    const container = navigator.serviceWorker;
+    const register = container.register.bind(container);
+    container.register = async (...args) => {
+      while (!document.querySelector('nav[aria-label=Main]'))
+        await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 1000)); // the requests of the first screen are over
+      return register(...args);
+    };
+  });
+  await signIn(page, server);
+  await server.stop();
+  await page.goto(`${server.url}/settings/offline`);
+  await expect(page.getByRole('heading', { name: 'What works offline' })).toBeVisible();
 });
 
 test('reviews offline, survives reloads, syncs on reconnect without duplicates', async ({

@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { StudyReminder } from '@/features/offline/study-reminder';
+import { OfflineStatus } from '@/features/offline/sync-status';
 import { useMe, useSettings } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
@@ -19,6 +21,7 @@ const nav = [
  */
 export function AppLayout() {
   const me = useMe();
+  const studying = useLocation().pathname.startsWith('/study');
   const settings = useSettings(Boolean(me.data));
   useTheme(settings.data?.theme);
 
@@ -64,6 +67,8 @@ export function AppLayout() {
         className="mx-auto w-full max-w-5xl px-4 pb-28 sm:px-6 lg:pb-10"
         style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}
       >
+        <OfflineStatus />
+        {!studying && <StudyReminder />}
         <Outlet />
       </main>
 

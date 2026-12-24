@@ -77,6 +77,11 @@ async function registerWorker(): Promise<void> {
   );
 }
 
+/** The order matters: the worker keeps settings only for a user it knows. */
+async function introduceUser(): Promise<void> {
+  if ((await fetch('/api/me')).ok) await fetch('/api/me/settings');
+}
+
 export function initOffline(): void {
   if (!supported()) return;
   if ('serviceWorker' in navigator) {
@@ -89,6 +94,14 @@ export function initOffline(): void {
         engine = null;
       }
     });
+    // On the first visit the user may have signed in before the worker took control. It learns who that is from the
+    // answers it handles, so ask again; otherwise the app could not open offline until the next online visit.
+    if (!navigator.serviceWorker.controller)
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => void introduceUser().catch(() => undefined), // no connection: the next visit does it
+        { once: true },
+      );
     // The development server does not build a worker.
     if (import.meta.env.PROD)
       void registerWorker().catch((err) => console.error('No offline support', err));

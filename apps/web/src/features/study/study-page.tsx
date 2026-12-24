@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Alert, Card, PageHeader } from '@/components/ui/card';
-import { OfflineStatus } from '@/features/offline/sync-status';
 import { useSettings } from '@/lib/auth';
 import { useDecks } from '@/lib/decks';
 import type { SyncStatus } from '@/lib/offline/engine';
@@ -27,7 +26,6 @@ export function StudyPage() {
   return (
     <div>
       <PageHeader title="Study" />
-      <OfflineStatus className="mx-auto max-w-2xl" />
       {scope === '' ? <DeckChooser /> : <StudyRun key={scope} deckId={deckId} />}
     </div>
   );

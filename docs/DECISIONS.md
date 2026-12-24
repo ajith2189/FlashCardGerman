@@ -243,3 +243,17 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
 ## ADR-019: AI fills gaps only (2026-12-13)
 
 **Status:** accepted. The generation pipeline asks the dictionary first (article, plural, infinitive, principal parts, translations), then Tatoeba for examples, then a frequency list for an estimated level. AI is called only to fill what is still missing (translation, usage note, category, an example) and its output is re-validated with Zod. Any article, plural or infinitive that only the AI supplied is marked "AI" and must be confirmed by the user before saving. If no provider is configured or the daily limit is reached, the draft is dictionary-only and says so. User text is passed to the model as a JSON data field, never inside the instructions. AI results for single words are cached per lemma and prompt version.
+
+## ADR-020: Offline sync and conflicts (2026-12-24)
+
+**Status:** accepted (main agent, from the offline stream's proposal).
+
+- **Context:** cards are reviewed on several devices, some of them offline for days.
+- **Decision:**
+  - Reviews and undos are events with a client-made UUID. A device keeps them in a persistent queue and sends them in order. The server applies each event once and answers "duplicate" for ids it knows, so a device can always send again.
+  - The server is the authority. A card's schedule is recomputed from its full review log in order of review time, so it does not depend on which device synced first. Imported cards are replayed from their imported state.
+  - Content is edited online only, so the server version always wins on a device.
+  - Answers for a suspended card are accepted. Answers for a deleted or unknown card, an undo without its review, a clock too far ahead, or a reused id are refused, recorded in `sync_rejection` and shown to the user. They never block the rest of the queue.
+  - The pull cursor uses Postgres transaction ids, not `updated_at`: a slow transaction could otherwise commit rows behind a cursor that was already handed out. A page may repeat a row but never skips one. After a database restore the cursor is refused (410) and the device downloads again.
+  - Study reminders are in-app only. Web Push would need keys, a subscription table, a push library and a scheduler.
+- **Consequences:** a schedule shown offline is a prediction and may change after a sync. Two offline devices together can exceed the daily limits. Rows must be deleted softly, because a hard delete never reaches a device. Downloading one deck stores the text of all the user's own decks.

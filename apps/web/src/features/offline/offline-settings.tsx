@@ -7,7 +7,6 @@ import { useSettings } from '@/lib/auth';
 import { useDecks } from '@/lib/decks';
 import type { DeckOverview, OfflineEngine, SyncStatus } from '@/lib/offline/engine';
 import { useOfflineEngine, useSyncStatus } from '@/lib/offline/hooks';
-import { OfflineStatus } from './sync-status';
 import { StudyReminder } from './study-reminder';
 
 export function formatBytes(bytes: number): string {
@@ -35,7 +34,6 @@ export function OfflineSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <OfflineStatus />
         <StudyReminder />
       </div>
       <SyncCard engine={engine} status={status} />

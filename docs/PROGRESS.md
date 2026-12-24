@@ -124,3 +124,30 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - `tatoeba_translation` is keyed by the English sentence id (one German sentence per English one). Sentence search skips split verb forms.
 - Tatoeba example audio is not wired into the Add screen yet (only word audio and images).
 - Wave 3 next: offline/PWA, statistics and recommendations, import/export.
+
+## 2026-12-24: Wave 3 in progress (Phases 6 and 7 merged; Phase 8 import/export is being built)
+
+**Statistics and recommendations (Phase 7, `docs/worklogs/stats.md`)**
+
+- Every past figure is recomputed from `review_log`; retention shows "not enough data" below a minimum number of answers. SVG charts with keyboard, touch and table access.
+- Rule-based word ideas with a reason, Add and Dismiss. Facts come from the dictionary only; AI may reorder the list, only on request.
+- **Not built:** the FSRS optimiser. It needs the package named in ADR-010 and a place for per-user weights (details in the worklog).
+
+**Offline and PWA (Phase 6, `docs/worklogs/offline.md`, ADR-020)**
+
+- Installable app, offline app shell, deck download, persistent review queue, idempotent push and a pull that cannot skip rows. Media is stored only where the licence allows it. In-app reminders only.
+
+**Integration (main agent)**
+
+- The statistics schemas moved to `@gvs/shared`. Connection status and reminder are in the app layout (the reminder is hidden while studying). Sign-out also clears local data on pages without a service worker.
+- Fixed in the study API, each with a regression test: an undo could lose an older answer that arrived late; replays ignored an imported schedule; an undo reusing a review's id answered 500.
+- Fixed: a user who signed in before the service worker took control (slow first visit) could not open the app offline.
+- Fixed in `packages/study`: study-day borders around clock changes.
+- **Tests:** 14 shared, 28 study, 99 web, 296 API; 12 e2e scenarios on Chromium and on WebKit iPad, all green.
+
+**Notes for later waves**
+
+- In the dev container Postgres answers at host `postgres`, not `localhost`. Workers share one scratchpad, so each needs its own subfolder.
+- Run the two e2e browsers one after the other while a worker is active: in parallel, WebKit hits its 30 s limits.
+
+**Open:** real dictionary data, a live AI provider, a real iPad and a screen reader are still unchecked. The topic word list (`apps/api/src/modules/stats/topics.ts`) is hand-written and needs the owner's review.

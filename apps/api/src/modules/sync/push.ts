@@ -1,6 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
-  cardMemorySchema,
   type CardMemory,
   type SyncPush,
   type SyncPushResult,
@@ -11,7 +10,7 @@ import type { Db } from '../../db/client.js';
 import { card, reviewLog, syncRejection } from '../../db/schema.js';
 import { isUniqueViolation } from '../../lib/db-errors.js';
 import { HttpError } from '../../lib/errors.js';
-import { createStudyService, memoryOf } from '../study/service.js';
+import { baseMemory, createStudyService, memoryOf } from '../study/service.js';
 
 type SyncEvent = SyncPush['events'][number];
 
@@ -118,12 +117,7 @@ export function createPushService(db: Db, getSettings: (userId: string) => Promi
       const undoneIds = new Set(undos.map((u) => u.target));
 
       // What the card looked like before its first logged review: usually new, but it can be an imported schedule.
-      const base = logs
-        .flatMap((l) => {
-          const p = cardMemorySchema.safeParse(l.stateBefore);
-          return p.success ? [p.data] : [];
-        })
-        .reduce<CardMemory | undefined>((a, b) => (!a || b.reps < a.reps ? b : a), undefined);
+      const base = baseMemory(logs);
       const memory = scheduler.replay(
         logs
           .filter((l) => !undoneIds.has(l.clientReviewId))

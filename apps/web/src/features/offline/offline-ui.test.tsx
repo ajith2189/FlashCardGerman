@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { defaultUserSettings, type StudyQueue } from '@gvs/shared';
+import { AppLayout } from '@/app/layout';
 import { api, ApiError } from '@/lib/api';
 import { settingsKey } from '@/lib/auth';
 import { OfflineEngine } from '@/lib/offline/engine';
@@ -96,8 +97,10 @@ function show(path: string, settings = defaultUserSettings) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/study/*" element={<StudyPage />} />
-          <Route path="/settings/offline" element={<OfflineSettings />} />
+          <Route element={<AppLayout />}>
+            <Route path="/study/*" element={<StudyPage />} />
+            <Route path="/settings/offline" element={<OfflineSettings />} />
+          </Route>
           <Route path="/reminder" element={<StudyReminder />} />
         </Routes>
       </MemoryRouter>
