@@ -172,3 +172,21 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - 20,000 notes with 100,000 reviews take about 95 s to analyse, commit and back up on the 2-core dev machine.
 - The import types exist twice (API module and web); they could move to `@gvs/shared`.
 - Wave 4 next: learning boosters (Phase 9).
+
+## 2026-12-24: Wave 4 started; practice boosters merged
+
+**Contracts (main agent, `docs/OWNERSHIP.md` §8)**
+
+- One switch per booster (`/settings/boosters`), cloze snapshots, personal memory hooks, confusable pairs, idempotent booster results, a page per word (`/notes/:id`).
+- Fixed: a change of one setting reset all others; editing a note dropped the recordings of unchanged examples.
+
+**Practice (`docs/worklogs/practice.md`)**
+
+- Article trainer with separate article mastery, listening drill (recordings of exactly that sentence only), confusable words with a "which one fits?" exercise. Recordings can be searched for example sentences.
+- Integration: a value the user ticks as checked or edits on the Add page is stored as the user's statement (ADR-019), so the trainer may ask such a noun. Unsent practice answers are removed with the account and when somebody else signs in.
+- For the owner to review: `apps/api/src/modules/boosters/practice/false-friends.ts` (27 hand-written words).
+
+**Corrections and notes for later waves**
+
+- CI failed on the first two pushes of this day. The statistics e2e test added "Zug" to the dictionary, and `add.spec.ts` expected "Zug" to be unknown. It only shows when both browsers share one database, as in CI. The word is now an invented one. Local runs with one database per browser do not find such leaks: before a push, run the affected specs once with both projects in one run.
+- Transaction ids are shared by all databases of a Postgres server, so an open transaction of another test run makes a sync pull repeat rows (correct behaviour). The sync tests now wait for older transactions.

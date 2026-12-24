@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Alert, Card, PageHeader } from '@/components/ui/card';
-import { useSettings } from '@/lib/auth';
+import { useMe, useSettings } from '@/lib/auth';
 import { useDecks } from '@/lib/decks';
 import type { SyncStatus } from '@/lib/offline/engine';
 import { useOfflineEngine, useSyncStatus } from '@/lib/offline/hooks';
@@ -130,6 +130,7 @@ function DownloadedDecks({ status }: { status: SyncStatus }) {
 }
 
 function StudyRun({ deckId }: { deckId: string | undefined }) {
+  const me = useMe();
   const settings = useSettings();
   const engine = useOfflineEngine();
   const status = useSyncStatus(engine);
@@ -189,6 +190,7 @@ function StudyRun({ deckId }: { deckId: string | undefined }) {
         cards={queue.data.cards}
         settings={settings.data}
         sender={sender}
+        userId={me.data?.id ?? null}
         onMore={() => setRun((n) => n + 1)}
       />
     </UnavailableMediaContext>

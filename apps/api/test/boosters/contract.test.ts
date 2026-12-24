@@ -156,6 +156,28 @@ describe('editing a note', () => {
   });
 });
 
+describe('whose statement an article is', () => {
+  it('becomes the user’s when the user changes it, and stays the AI’s otherwise', async () => {
+    const u = await ctx.createUser();
+    const { deckId } = await noteOf(u);
+    const ai = { source: 'ai', confidence: 0.4, warnings: ['check'], reference: null };
+    const created = await u.agent.post('/api/notes').send({
+      deckId,
+      german: 'Zwirbel',
+      english: 'swirl',
+      article: 'die',
+      wordType: 'noun',
+      fieldMeta: { article: ai, english: ai },
+    });
+    const path = `/api/notes/${created.body.id}`;
+    const same = await u.agent.patch(path).send({ article: 'die', english: 'whirl' });
+    expect(same.body.fieldMeta.article).toEqual(ai);
+    const changed = await u.agent.patch(path).send({ article: 'der' });
+    expect(changed.body.fieldMeta.article.source).toBe('user');
+    expect(changed.body.fieldMeta.english).toEqual(ai);
+  });
+});
+
 describe('settings', () => {
   it('changing one setting keeps the others', async () => {
     const u = await ctx.createUser();

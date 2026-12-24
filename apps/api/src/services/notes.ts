@@ -339,6 +339,13 @@ export function createNoteService(db: Db) {
             plural: merged.plural,
             infinitive: merged.infinitive,
             ...(patch.grammar !== undefined && { grammar: patch.grammar }),
+            // An article the user changed is the user's statement, no longer the AI's or the dictionary's.
+            ...(merged.article !== current.article && {
+              fieldMeta: {
+                ...current.fieldMeta,
+                article: { source: 'user', confidence: 1, warnings: [], reference: null },
+              },
+            }),
             ...(patch.usageNotes !== undefined && { usageNotes: patch.usageNotes }),
             ...(patch.cefrLevel !== undefined && {
               cefrLevel: patch.cefrLevel,

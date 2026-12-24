@@ -2,13 +2,15 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ARTICLES, CATEGORIES, CEFR_LEVELS, WORD_TYPES } from '@gvs/shared';
-import type { FieldProvenance, GenerationDraft, GenerationPreview, Note } from '@gvs/shared';
+import type { FieldProvenance, GenerationPreview, Note } from '@gvs/shared';
 import { Alert, Card, PageHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
 import { ApiError, api } from '@/lib/api';
 import { useDecks, useInvalidateContent } from '@/lib/decks';
 import { Chip } from '@/features/decks/note-card';
+import { checkedFields, toForm } from './draft-form';
+import type { Form } from './draft-form';
 import { MediaPanel } from '@/features/media/media-panel';
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -33,32 +35,6 @@ function Source({ meta, needsConfirm }: { meta?: FieldProvenance; needsConfirm?:
     </span>
   );
 }
-
-type Form = {
-  german: string;
-  english: string;
-  wordType: string;
-  article: string;
-  plural: string;
-  infinitive: string;
-  cefrLevel: string;
-  category: string;
-  tags: string;
-  usageNotes: string;
-};
-
-const toForm = (d: GenerationDraft): Form => ({
-  german: d.german,
-  english: d.english,
-  wordType: d.wordType,
-  article: d.article ?? '',
-  plural: d.plural ?? '',
-  infinitive: d.infinitive ?? '',
-  cefrLevel: d.cefrLevel ?? '',
-  category: d.category ?? '',
-  tags: d.tags.join(', '),
-  usageNotes: d.usageNotes ?? '',
-});
 
 function Draft({
   deckId,
@@ -143,7 +119,7 @@ function Draft({
           .filter(Boolean),
         usageNotes: f.usageNotes || null,
         grammar: d.grammar,
-        fieldMeta: d.fields,
+        fieldMeta: checkedFields(d, f, confirmed),
         examples: d.examples
           .filter((_, i) => useEx[i])
           .map(({ german, english, source, sourceId, author, licence }) => ({
@@ -412,7 +388,12 @@ export function AddPage() {
             {saved.german}”.
           </Alert>
           <h2 className="text-xl font-semibold">Audio and image (optional)</h2>
-          <MediaPanel noteId={saved.id} german={saved.german} english={saved.english} />
+          <MediaPanel
+            noteId={saved.id}
+            german={saved.german}
+            english={saved.english}
+            examples={saved.examples}
+          />
           <Button
             variant="secondary"
             onClick={() => {
