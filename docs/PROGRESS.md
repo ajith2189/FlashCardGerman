@@ -204,3 +204,17 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 - The dictionary importer keeps personal forms that equal the infinitive ("wir gehen"), which the verb table needs.
 
 **Not verified:** voice recording in any WebKit (Playwright has no recorder there) and on a real iPad, the on-screen keyboard of a real iPad, a live AI provider.
+
+## 2026-12-24: Wave 4, text reader and word families merged
+
+**Reader (`docs/worklogs/reader.md`)**
+
+- `/reader` marks known, new, unclear and unlisted words in a pasted text, offers every reading of an ambiguous word, and makes cards with the exact sentence. Word pages show related words and compound parts. The text is not stored on the server.
+
+**Integration (main agent)**
+
+- Errors in the log no longer contain values: Drizzle puts the query parameters (words, e-mail addresses) into the error message. `lib/logger.ts` now logs only statement, code and stack, for every route and job.
+- Importers run `ANALYZE` at the end. The first analysis after a bulk load once took 9.6 s; missing statistics are the likely cause, but this was not measured again with a large dictionary.
+- The reader's text is removed at sign-out. A value ticked as checked becomes the user's statement, as on the Add page.
+
+**Not verified:** a real Wiktionary import, a live AI provider, a real iPad.

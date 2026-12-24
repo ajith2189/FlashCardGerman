@@ -579,5 +579,7 @@ export async function importKaikki(db: Db, opts: KaikkiImportOptions): Promise<K
     spool.destroy();
     await rm(spoolDir, { recursive: true, force: true });
   }
+  // Without fresh statistics the first lookups after a bulk load get slow query plans.
+  await db.execute(sql`analyze dictionary_entry, dictionary_form`);
   return stats;
 }

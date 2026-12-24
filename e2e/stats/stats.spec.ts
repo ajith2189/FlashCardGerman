@@ -178,8 +178,13 @@ test('statistics follow the review log, and a word idea is added only on request
   await page.getByRole('button', { name: 'Add der Zug to Food' }).click();
   await expect(page.getByText(/In your decks/)).toBeVisible();
 
+  // Other tests add dictionary words too, so only these two must be gone, not every idea.
+  const ideas = page.waitForResponse((r) => r.url().includes('/api/stats/recommendations?'));
   await page.reload();
-  await expect(page.getByText(/No new words found/)).toBeVisible();
+  const { items } = (await (await ideas).json()) as { items: { german: string }[] };
+  expect(items.filter((i) => /(Zug|Hilfe)$/.test(i.german))).toEqual([]);
+  await expect(page.getByText('Looking for words…')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /der Zug|die Hilfe/ })).toHaveCount(0);
   await page.goto(`/decks/${deck.id}`);
   await expect(page.getByText('der Zug')).toBeVisible();
   await expect(page.getByText('die Hilfe')).toHaveCount(0);
