@@ -116,10 +116,10 @@ test('owner imports an Anki package with a picture and is told about recordings'
     await page.screenshot({ path: `${SHOTS}/anki-${testInfo.project.name}.png`, fullPage: true });
 
   await page.getByLabel('Deck', { exact: true }).selectOption({ label: 'New deck…' });
-  await page.getByLabel(/Also import my Anki review history \(1 reviews\)/).check();
+  await page.getByLabel(/Also import my Anki review history \(1 review\)/).check();
   await page.getByRole('button', { name: 'Import 1 note' }).click();
   await expect(page.getByText('1 note imported.')).toBeVisible();
-  await expect(page.getByText('1 pictures, 1 reviews')).toBeVisible();
+  await expect(page.getByText('1 picture, 1 review')).toBeVisible();
 
   // A damaged file is reported and nothing breaks.
   await page.getByRole('button', { name: 'Close' }).click();

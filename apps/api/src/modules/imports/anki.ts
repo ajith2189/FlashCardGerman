@@ -60,7 +60,7 @@ export async function readAnkiPackage(
     const history = groupReviews(raw.reviews, limits);
     if (history.skipped > 0)
       notices.push(
-        `${history.skipped} history entries were left out (manual rescheduling, practice without scheduling, or invalid data).`,
+        `History entries left out: ${history.skipped} (manual rescheduling, practice without scheduling, or invalid data).`,
       );
     const cardsByNote = new Map<string, SourceCard[]>();
     for (const c of raw.cards) {
@@ -101,7 +101,7 @@ export async function readAnkiPackage(
       rows.push(row);
     }
     if (missingMedia > 0)
-      notices.push(`${missingMedia} pictures are mentioned in the notes but are not in the file.`);
+      notices.push(`Pictures mentioned in the notes but missing in the file: ${missingMedia}.`);
 
     const images: Record<string, SourceImage> = {};
     let rejected = 0;
@@ -115,7 +115,7 @@ export async function readAnkiPackage(
     }
     if (rejected > 0)
       notices.push(
-        `${rejected} pictures were skipped: damaged, larger than ${Math.round(limits.maxImageBytes / 1024 / 1024)} MB, or not PNG, JPEG, GIF or WebP.`,
+        `Pictures skipped: ${rejected}. They are damaged, larger than ${Math.round(limits.maxImageBytes / 1024 / 1024)} MB, or not PNG, JPEG, GIF or WebP.`,
       );
     return { format, types: types.filter((t) => t.notes > 0), rows, images, notices };
   } finally {

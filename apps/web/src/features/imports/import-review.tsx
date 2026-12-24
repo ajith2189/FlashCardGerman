@@ -12,6 +12,7 @@ import type { ImportDetail, PreviewRow, RowFilter } from './imports-api';
 import { MappingEditor } from './mapping-editor';
 
 const NEW_DECK = 'new';
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 export const linkButton =
   'inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-muted';
@@ -189,7 +190,7 @@ function CommitForm({ job, blocked }: { job: ImportDetail; blocked: boolean }) {
             checked={importHistory}
             onChange={(e) => setImportHistory(e.target.checked)}
           />
-          Also import my Anki review history ({job.reviews} reviews)
+          Also import my Anki review history ({count(job.reviews, 'review')})
         </label>
       )}
       {error && <Alert tone="danger">{error}</Alert>}
@@ -199,7 +200,7 @@ function CommitForm({ job, blocked }: { job: ImportDetail; blocked: boolean }) {
         disabled={blocked || amount === 0}
         loading={commit.isPending || create.isPending}
       >
-        Import {amount} {amount === 1 ? 'note' : 'notes'}
+        Import {count(amount, 'note')}
       </Button>
       {blocked && <p className="text-sm text-muted">Update the preview first.</p>}
     </form>
@@ -225,17 +226,15 @@ function Result({ job }: { job: ImportDetail }) {
   const r = job.result!;
   return (
     <Alert tone="success" className="space-y-1">
-      <p className="font-medium">
-        {r.imported} {r.imported === 1 ? 'note' : 'notes'} imported.
-      </p>
+      <p className="font-medium">{count(r.imported, 'note')} imported.</p>
       <p>
         {[
-          r.images > 0 && `${r.images} pictures`,
-          r.reviews > 0 && `${r.reviews} reviews`,
-          r.duplicates > 0 && `${r.duplicates} duplicates skipped`,
-          r.errors > 0 && `${r.errors} rows left out`,
+          r.images > 0 && count(r.images, 'picture'),
+          r.reviews > 0 && count(r.reviews, 'review'),
+          r.duplicates > 0 && `${count(r.duplicates, 'duplicate')} skipped`,
+          r.errors > 0 && `${count(r.errors, 'row')} left out`,
           r.reviewsSkipped > 0 &&
-            `${r.reviewsSkipped} reviews left out (the direction of their cards is unclear)`,
+            `${count(r.reviewsSkipped, 'review')} left out (the direction of their cards is unclear)`,
         ]
           .filter(Boolean)
           .join(', ')}
@@ -307,14 +306,14 @@ export function ImportReview({ id, onClose }: { id: string; onClose: () => void 
       {job.status === 'staged' && job.counts && (
         <>
           <Alert tone="info">
-            Nothing is saved yet. {job.counts.ready} ready, {job.counts.duplicates} duplicates,{' '}
-            {job.counts.errors} left out.
+            Nothing is saved yet. {job.counts.ready} ready,{' '}
+            {count(job.counts.duplicates, 'duplicate')}, {job.counts.errors} left out.
           </Alert>
           {job.recordings > 0 && (
             <Alert tone="warning">
-              {job.recordings} notes have a recording. Recordings are not imported, because their
-              speaker and licence are unknown and they could be computer-generated. You can add a
-              verified human recording to each note later.
+              {count(job.recordings, 'note has', 'notes have')} a recording. Recordings are not
+              imported, because their speaker and licence are unknown and they could be
+              computer-generated. You can add a verified human recording to each note later.
             </Alert>
           )}
           {job.notices.map((n) => (

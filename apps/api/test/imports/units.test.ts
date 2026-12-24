@@ -234,7 +234,7 @@ describe('anki packages', () => {
       ),
     );
     expect(r.images).toEqual({});
-    expect(r.notices.join()).toMatch(/1 pictures were skipped/);
+    expect(r.notices.join()).toMatch(/Pictures skipped: 1/);
     expect(sniffImage(Buffer.from('GIF89a......'))?.ext).toBe('gif');
   });
 
