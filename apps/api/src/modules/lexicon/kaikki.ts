@@ -239,7 +239,14 @@ export function parseKaikkiLine(line: string, edition: KaikkiEdition): ParseResu
   for (const f of usable) {
     const text = f.tags.includes('superlative') ? f.form.replace(/^am\s+/i, '') : f.form;
     const norm = normalizeLemma(text);
-    if (!norm || norm === normalizeLemma(lemma) || formMap.size >= MAX_FORMS_PER_ENTRY) continue;
+    // "wir gehen" equals the infinitive, but it is a real form for the verb table.
+    const personal = f.tags.some((t) => PERSON_TAGS.has(t));
+    if (
+      !norm ||
+      (norm === normalizeLemma(lemma) && !personal) ||
+      formMap.size >= MAX_FORMS_PER_ENTRY
+    )
+      continue;
     const existing = formMap.get(norm);
     if (existing) existing.tags = uniq([...existing.tags, ...f.tags]);
     else formMap.set(norm, { form: text, formNormalised: norm, tags: uniq(f.tags) });

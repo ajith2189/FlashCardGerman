@@ -11,7 +11,6 @@ describe('module stubs (contract endpoints)', () => {
   it('answers 401 without a session and 501 for a signed-in user', async () => {
     const { agent } = await ctx.createUser();
     for (const [method, path] of [
-      ['get', '/api/boosters/cloze'],
       ['get', '/api/boosters/families'],
       ['get', '/api/boosters/weekly-report'],
     ] as const) {

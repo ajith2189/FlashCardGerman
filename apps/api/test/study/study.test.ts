@@ -335,6 +335,31 @@ describe('POST /api/study/reviews', () => {
     expect((await cardsOf(u.id))[0]!.isLeech).toBe(true);
   });
 
+  it('a leech leaves the list once the word is learned, and undo brings it back', async () => {
+    const u = await ctx.createUser();
+    await makeDeck(u.agent, 'Recovered', 1);
+    const [c] = await cardsOf(u.id);
+    await ctx.db
+      .update(card)
+      .set({
+        state: 'review',
+        isLeech: true,
+        lapses: 8,
+        reps: 20,
+        stability: 18,
+        difficulty: 6,
+        due: new Date(Date.now() - 1000),
+        lastReview: new Date(Date.now() - 18 * 86_400_000),
+      })
+      .where(eq(card.id, c!.id));
+    const id = randomUUID();
+    const res = await review(u.agent, c!.id, 'good', new Date(), id);
+    expect(res.body.memory.stability).toBeGreaterThan(21);
+    expect((await cardsOf(u.id))[0]!.isLeech).toBe(false);
+    await undo(u.agent, id);
+    expect((await cardsOf(u.id))[0]!.isLeech).toBe(true);
+  });
+
   it('rebuilds the card from the log when an older event arrives late', async () => {
     const u = await ctx.createUser();
     await makeDeck(u.agent, 'Late', 1);

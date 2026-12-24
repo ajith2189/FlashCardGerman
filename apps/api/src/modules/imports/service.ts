@@ -16,7 +16,7 @@ import path from 'node:path';
 import { and, asc, desc, eq, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { importCommitSchema, inputTypeOf } from '@gvs/shared';
 import type { CardMemory, ImportJob } from '@gvs/shared';
-import { getScheduler, isLeech, newMemory } from '@gvs/study';
+import { getScheduler, leechAfter, newMemory } from '@gvs/study';
 import type { StudyScheduler } from '@gvs/study';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
@@ -1151,7 +1151,7 @@ export function replayCards(
       const reviewedAt = new Date(at);
       const before = { ...memory, isLeech: leech };
       memory = rating ? scheduler.review(memory, rating, reviewedAt) : newMemory(reviewedAt);
-      leech ||= isLeech(memory.lapses, leechThreshold);
+      leech = leechAfter(leech, memory, leechThreshold);
       logs.push({
         kind: rating ? 'import' : 'manual_reset',
         rating,
