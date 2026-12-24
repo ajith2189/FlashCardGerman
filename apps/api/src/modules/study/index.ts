@@ -1,8 +1,14 @@
 import { Router } from 'express';
-import { studyQueueQuerySchema, submitReviewSchema, undoReviewSchema } from '@gvs/shared';
+import {
+  applyScheduleSchema,
+  studyQueueQuerySchema,
+  submitReviewSchema,
+  undoReviewSchema,
+} from '@gvs/shared';
 import { authOf } from '../../auth/middleware.js';
 import { uuidParam } from '../../lib/http.js';
 import type { ModuleFactory } from '../types.js';
+import { createScheduleService } from './schedule.js';
 import { createStudyService } from './service.js';
 
 /**
@@ -12,6 +18,7 @@ import { createStudyService } from './service.js';
 export const createStudyModule: ModuleFactory = (ctx) => {
   const r = Router();
   const study = createStudyService(ctx.db, (userId) => ctx.services.settings.get(userId));
+  const schedule = createScheduleService(ctx.db, ctx.services.settings);
   r.use('/study', ctx.requireAuth);
 
   r.get('/study/queue', async (req, res) => {
@@ -29,6 +36,19 @@ export const createStudyModule: ModuleFactory = (ctx) => {
 
   r.get('/study/cards/:id/preview', async (req, res) => {
     res.json(await study.preview(authOf(req).userId, uuidParam(req.params.id, 'Card')));
+  });
+
+  r.post('/study/schedule/check', async (req, res) => {
+    res.json(await schedule.check(authOf(req).userId));
+  });
+
+  r.post('/study/schedule/apply', async (req, res) => {
+    const { proposalId } = applyScheduleSchema.parse(req.body);
+    res.json(await schedule.apply(authOf(req).userId, proposalId));
+  });
+
+  r.delete('/study/schedule', async (req, res) => {
+    res.json(await schedule.reset(authOf(req).userId));
   });
 
   return { name: 'study', router: r, jobs: [] };

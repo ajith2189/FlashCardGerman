@@ -5,7 +5,7 @@ import {
   type SyncPushResult,
   type UserSettings,
 } from '@gvs/shared';
-import { getScheduler, leechAfter } from '@gvs/study';
+import { schedulerFor, leechAfter } from '@gvs/study';
 import type { Db } from '../../db/client.js';
 import { card, reviewLog, syncRejection } from '../../db/schema.js';
 import { isUniqueViolation } from '../../lib/db-errors.js';
@@ -84,7 +84,7 @@ export function createPushService(db: Db, getSettings: (userId: string) => Promi
    */
   async function recompute(userId: string, cardId: string, undone: boolean) {
     const settings = await getSettings(userId);
-    const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+    const scheduler = await schedulerFor(settings);
     await db.transaction(async (tx) => {
       const [row] = await tx
         .select()

@@ -1,5 +1,6 @@
+import { defaultUserSettings } from '@gvs/shared';
 import type { ReviewResult, StudyQueue, SyncPush, UserSettings } from '@gvs/shared';
-import { getScheduler } from '@gvs/study';
+import { schedulerFor } from '@gvs/study';
 import { ApiError } from '../api';
 import type { StudyEvent } from '../study/review-sender';
 import { mayStore } from './media-policy';
@@ -106,7 +107,7 @@ export class OfflineEngine {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private attempts = 0;
   private stopFns: Array<() => void> = [];
-  private retention: number | undefined;
+  private schedule: Parameters<typeof schedulerFor>[0] = defaultUserSettings;
   private stopped = false;
 
   constructor(deps: EngineDeps) {
@@ -170,12 +171,12 @@ export class OfflineEngine {
   }
 
   /** The user's settings that change how answers are scheduled locally. Call before studying. */
-  configure(settings: Pick<UserSettings, 'desiredRetention'>) {
-    this.retention = settings.desiredRetention;
+  configure(settings: Parameters<typeof schedulerFor>[0]) {
+    this.schedule = settings;
   }
 
   private scheduler() {
-    return getScheduler({ desiredRetention: this.retention });
+    return schedulerFor(this.schedule);
   }
 
   // ---- answers ----------------------------------------------------------------------------------
@@ -503,7 +504,7 @@ export class OfflineEngine {
   /** Downloaded decks with their size and what is missing offline. */
   async overview(settings: UserSettings): Promise<DeckOverview[]> {
     const snap = await this.d.store.snapshot();
-    const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+    const scheduler = await schedulerFor(settings);
     const files = new Map<string, FileRow>(snap.files.map((f) => [f.id, f]));
     return snap.decks
       .filter((d) => snap.downloads.includes(d.id))

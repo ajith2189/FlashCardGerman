@@ -20,6 +20,7 @@
     "@gvs/shared": "workspace:*",
     "@gvs/study": "workspace:*",
     "@node-rs/argon2": "2.2.2",
+    "@open-spaced-repetition/binding": "0.6.3",
     "better-auth": "1.7.31",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",

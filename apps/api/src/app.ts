@@ -111,7 +111,11 @@ export function createApp({
     requireAuth,
     limiters.ai,
   );
-  app.post('/api/boosters/reader/analyse', requireAuth, limiters.reader);
+  app.post(
+    ['/api/boosters/reader/analyse', '/api/study/schedule/check'],
+    requireAuth,
+    limiters.reader,
+  );
   app.post('/api/session', limiters.loginAccount);
 
   const invites = createInviteService(db);

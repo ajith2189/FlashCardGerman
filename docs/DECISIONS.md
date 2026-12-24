@@ -302,3 +302,13 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
 3. **What was typed decides the reading:** first the article, then the capitals, then ordinary words before surnames.
 4. **The same spelling with another article or plural is another word.** Unless the article was typed, the user has to confirm it, and the app names the other word. The same applies to the plural ("Bank": Bänke, Banken). Sentences for such words are marked and not selected.
 5. **A separate form page belongs to the homonym whose table has that form.** Only if none has it, it is linked to all of them.
+
+## ADR-025: Personal schedule, the FSRS optimiser (2026-12-24)
+
+**Status:** accepted. Refines the optimiser part of ADR-010.
+
+1. **Package:** `@open-spaced-repetition/binding` 0.6.3 (pinned, public beta) with the FSRS-6 model that the scheduler uses. It runs natively on a background thread. 90,000 simulated answers took half a second, so it runs inside the request and not as a job, one calculation at a time.
+2. **At least 400 answers** given on a later day than the one before (ADR-010 said 64, the technical minimum).
+3. **Proof before a proposal:** the weights are fitted to the older 80 % of the answers and compared with the current schedule on the newest 20 %. Only a gain of at least 1 % (log loss) together with a smaller calibration error is offered; a simulated average learner reached 0.8 % by chance. The accepted weights are then fitted to all answers.
+4. **Nothing changes without a click,** and "Back to the standard schedule" is always there. Planned dates stay; every card changes with its next answer. Undoing an answer, or an offline answer that arrives late, can recalculate a card with the new weights.
+5. **Clients cannot set weights.** They live in the settings (`personalSchedule`), so offline study uses them too, but `PATCH /me/settings` ignores them. A proposal is kept in memory for one hour.

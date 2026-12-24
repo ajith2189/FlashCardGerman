@@ -43,6 +43,8 @@ The time under each button shows when the card comes back.
 
 You can also type the answer instead of only thinking of it: switch on **Typing mode** in **Settings → Learning tools**. The app compares your answer letter by letter and suggests a rating. You still decide.
 
+**Personal schedule:** after about 400 answers on later days, open **Settings → Study & display** and press **Check my answers**. If a schedule made from your own answers would fit you better, the app shows the old and the new intervals. You decide whether to use it, and you can go back at any time.
+
 ## Practice
 
 Practice never changes when your cards come back, so you can do as much or as little as you like.

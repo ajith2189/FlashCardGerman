@@ -16,7 +16,7 @@ import path from 'node:path';
 import { and, asc, desc, eq, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { importCommitSchema, inputTypeOf } from '@gvs/shared';
 import type { CardMemory, ImportJob } from '@gvs/shared';
-import { getScheduler, leechAfter, newMemory } from '@gvs/study';
+import { schedulerFor, leechAfter, newMemory } from '@gvs/study';
 import type { StudyScheduler } from '@gvs/study';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
@@ -500,7 +500,7 @@ export function createImportService(ctx: AppContext, limits: ImportLimits = DEFA
     const options = progress.commit!;
     const report = reportOf(job)!;
     const settings = await ctx.services.settings.get(job.userId);
-    const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+    const scheduler = await schedulerFor(settings);
     const directions = cardDirections(job, report.types);
     const copied: string[] = [];
     let committed = false;

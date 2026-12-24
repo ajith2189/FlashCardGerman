@@ -10,7 +10,7 @@ import {
   type UserSettings,
 } from '@gvs/shared';
 import {
-  getScheduler,
+  schedulerFor,
   leechAfter,
   newMemory,
   remainingAllowance,
@@ -75,7 +75,7 @@ function parseSnapshot(raw: unknown): Snapshot | null {
 }
 
 /** A log row that has not been undone by a later `undo` event of the same user. */
-const notUndone = sql`not exists (select 1 from review_log u where u.user_id = ${reviewLog.userId} and u.kind = 'undo' and u.undoes_review_id = ${reviewLog.clientReviewId})`;
+export const notUndone = sql`not exists (select 1 from review_log u where u.user_id = ${reviewLog.userId} and u.kind = 'undo' and u.undoes_review_id = ${reviewLog.clientReviewId})`;
 
 export function toStudyCard(
   row: CardRow,
@@ -168,7 +168,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
       now = new Date(),
     ): Promise<StudyQueue> {
       const settings = await getSettings(userId);
-      const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+      const scheduler = await schedulerFor(settings);
 
       if (query.deckId) {
         const [d] = await db
@@ -253,7 +253,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
 
     async preview(userId: string, cardId: string, now = new Date()): Promise<StudyCard> {
       const settings = await getSettings(userId);
-      const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+      const scheduler = await schedulerFor(settings);
       const [r] = await db
         .select({ card, note })
         .from(card)
@@ -282,7 +282,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
       if (reviewedAt.getTime() > now.getTime() + MAX_FUTURE_MS)
         throw badRequest('reviewedAt is too far in the future.');
       const settings = await getSettings(userId);
-      const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+      const scheduler = await schedulerFor(settings);
 
       return db.transaction(async (tx) => {
         // Lock the card first: concurrent submissions of one card (and of one clientReviewId) are serialised.
@@ -369,7 +369,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
 
     async undo(userId: string, input: UndoReview): Promise<ReviewResult> {
       const settings = await getSettings(userId);
-      const scheduler = await getScheduler({ desiredRetention: settings.desiredRetention });
+      const scheduler = await schedulerFor(settings);
 
       return db.transaction(async (tx) => {
         const [target] = await tx

@@ -37,3 +37,5 @@ Each phase ends with: CI green (typecheck, lint, tests, build), the app running 
 **Status 2026-12-24 (later):** Wave 4 is done (Phase 9, all twelve boosters). Wave 5 (Phase 10, hardening) is next. Still open from Phase 7: the FSRS optimiser.
 
 **Status 2026-12-24 (Wave 5):** Phase 10 is done as far as it can be without the real devices: reviews, production stack, backups, complete dictionaries and the user guide. Left for the owner: the iPad checklist and the installation on the real host. Still open from Phase 7: the FSRS optimiser.
+
+**Status 2026-12-24 (final):** the FSRS optimiser is done as well. Every phase of the plan is built; the owner's checks on real devices remain.

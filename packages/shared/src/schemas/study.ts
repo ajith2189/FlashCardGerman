@@ -107,3 +107,32 @@ export const undoReviewSchema = z.object({
   at: z.iso.datetime(),
 });
 export type UndoReview = z.infer<typeof undoReviewSchema>;
+
+/* ---- personal schedule: FSRS weights fitted to the user's own answers ---- */
+
+/** Fewer answers than this say more about chance than about the person. */
+export const SCHEDULE_MIN_ANSWERS = 400;
+
+export const scheduleCheckSchema = z.discriminatedUnion('result', [
+  z.object({
+    result: z.literal('not_enough'),
+    /** Answers given on a later day than the one before; only these show how fast somebody forgets. */
+    answers: z.number().int(),
+    needed: z.number().int(),
+  }),
+  z.object({ result: z.literal('no_better'), answers: z.number().int() }),
+  z.object({
+    result: z.literal('better'),
+    proposalId: z.uuid(),
+    answers: z.number().int(),
+    /** Typical difference between predicted and real recall on the newest answers, 0 to 1. */
+    errorNow: z.number(),
+    errorNew: z.number(),
+    /** Days between reviews of a new word that is always answered "good". */
+    intervalsNow: z.array(z.number()),
+    intervalsNew: z.array(z.number()),
+  }),
+]);
+export type ScheduleCheck = z.infer<typeof scheduleCheckSchema>;
+
+export const applyScheduleSchema = z.object({ proposalId: z.uuid() });

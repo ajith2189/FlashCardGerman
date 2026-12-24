@@ -1,6 +1,16 @@
 import { z } from 'zod';
 import { ratingSchema } from './common.js';
 
+/** FSRS-6 has 21 weights. They come from the optimiser on the server, never from a client. */
+export const FSRS_WEIGHTS = 21;
+export const personalScheduleSchema = z.object({
+  weights: z.array(z.number()).length(FSRS_WEIGHTS),
+  /** How many of the user's answers they were calculated from. */
+  answers: z.number().int().min(0),
+  calculatedAt: z.iso.datetime(),
+});
+export type PersonalSchedule = z.infer<typeof personalScheduleSchema>;
+
 export const userSettingsSchema = z.object({
   interfaceLanguage: z.enum(['en', 'de']).default('en'),
   timeZone: z.string().min(1).max(64).default('Europe/Berlin'),
@@ -41,12 +51,15 @@ export const userSettingsSchema = z.object({
   weeklyReport: z.boolean().default(true),
   /** One rest day per week does not break the streak. */
   streakRestDay: z.boolean().default(false),
+  /** The schedule fitted to the user's own answers; null = the standard one. Only changed by /study/schedule. */
+  personalSchedule: personalScheduleSchema.nullable().default(null),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
 export const defaultUserSettings: UserSettings = userSettingsSchema.parse({});
 
-type SettingsShape = typeof userSettingsSchema.shape;
+const { personalSchedule: _serverOnly, ...editable } = userSettingsSchema.shape;
+type SettingsShape = typeof editable;
 type WithoutDefaults = {
   [K in keyof SettingsShape]: z.ZodOptional<ReturnType<SettingsShape[K]['unwrap']>>;
 };
@@ -54,7 +67,7 @@ type WithoutDefaults = {
 /** Without the defaults: `.partial()` alone would fill in every missing key and reset the saved settings. */
 export const updateUserSettingsSchema = z.object(
   Object.fromEntries(
-    Object.entries(userSettingsSchema.shape).map(([key, s]) => [key, s.unwrap().optional()]),
+    Object.entries(editable).map(([key, s]) => [key, s.unwrap().optional()]),
   ) as WithoutDefaults,
 );
 export type UpdateUserSettingsInput = z.infer<typeof updateUserSettingsSchema>;

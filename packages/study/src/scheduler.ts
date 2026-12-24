@@ -1,5 +1,5 @@
-import { DefaultScheduler, Rating } from 'ts-fsrs';
-import type { CardMemory, Rating as RatingName } from '@gvs/shared';
+import { DefaultScheduler, Rating, default_w } from 'ts-fsrs';
+import type { CardMemory, Rating as RatingName, UserSettings } from '@gvs/shared';
 import { fromFsrsState, newMemory, toFsrsState } from './memory.js';
 
 /**
@@ -7,6 +7,7 @@ import { fromFsrsState, newMemory, toFsrsState } from './memory.js';
  *
  * - Model: FSRS-6 (ts-fsrs 6.0.1). FSRS-7 (the ts-fsrs default) also needs a `stabilityFast` memory value and
  *   fractional `scheduledDays`, neither of which exists in the `card` table; see the worklog for the shared change.
+ * - Weights: the published defaults, or those fitted to the user's own answers (ADR-025).
  * - Desired retention: user setting, default 0.9.
  * - Learning steps 1m, 10m; relearning steps 10m (ts-fsrs defaults); short-term scheduling enabled.
  * - Fuzzing disabled: every result is deterministic, so a replay of the event log reproduces the stored state.
@@ -15,6 +16,8 @@ import { fromFsrsState, newMemory, toFsrsState } from './memory.js';
 export const DEFAULT_DESIRED_RETENTION = 0.9;
 export const DEFAULT_LEECH_THRESHOLD = 8;
 export const SCHEDULER_MODEL = 'FSRS-6' as const;
+/** The published FSRS-6 weights. */
+export const DEFAULT_WEIGHTS: readonly number[] = default_w;
 export const RATING_NAMES = ['again', 'hard', 'good', 'easy'] as const;
 
 const GRADE: Record<RatingName, 1 | 2 | 3 | 4> = {
@@ -26,6 +29,8 @@ const GRADE: Record<RatingName, 1 | 2 | 3 | 4> = {
 
 export interface SchedulerOptions {
   desiredRetention?: number;
+  /** FSRS-6 weights fitted to one person; without them the published defaults are used. */
+  weights?: readonly number[] | undefined;
 }
 
 /** One review event, as needed for replay. */
@@ -93,23 +98,35 @@ function fromCard(card: {
   };
 }
 
-const cache = new Map<number, Promise<StudyScheduler>>();
+const cache = new Map<string, Promise<StudyScheduler>>();
+const CACHE_SIZE = 50;
 
-/** Cached per desired retention. Async because ts-fsrs 6 loads its model lazily. */
+/** The scheduler a person studies with, online and offline. */
+export const schedulerFor = (
+  s: Pick<UserSettings, 'desiredRetention'> & Partial<Pick<UserSettings, 'personalSchedule'>>,
+) => getScheduler({ desiredRetention: s.desiredRetention, weights: s.personalSchedule?.weights });
+
+/** Cached per desired retention and weights. Async because ts-fsrs 6 loads its model lazily. */
 export function getScheduler(options: SchedulerOptions = {}): Promise<StudyScheduler> {
   const retention = options.desiredRetention ?? DEFAULT_DESIRED_RETENTION;
-  let s = cache.get(retention);
+  const key = [retention, ...(options.weights ?? [])].join();
+  let s = cache.get(key);
   if (!s) {
-    s = createScheduler(retention);
-    cache.set(retention, s);
+    if (cache.size >= CACHE_SIZE) cache.clear();
+    s = createScheduler(retention, options.weights);
+    cache.set(key, s);
   }
   return s;
 }
 
-async function createScheduler(desiredRetention: number): Promise<StudyScheduler> {
+async function createScheduler(
+  desiredRetention: number,
+  weights?: readonly number[],
+): Promise<StudyScheduler> {
   const fsrs = await DefaultScheduler({
     version: SCHEDULER_MODEL,
     desiredRetention,
+    ...(weights ? { weights } : {}),
     enableFuzz: false,
     enableShortTerm: true,
     learningSteps: ['1m', '10m'],

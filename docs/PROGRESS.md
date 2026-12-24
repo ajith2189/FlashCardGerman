@@ -255,3 +255,10 @@ The standing instruction changed after Phase 1: build with parallel worktree wor
 **Look and feel:** screenshots of twelve pages at iPad landscape, iPad portrait and 320 px. No page is wider than the screen. Fixed: the empty progress bar looked full, the open settings tab could be out of sight, the week broke into two lines, and the deck filters pushed the words off a phone screen.
 
 **Not verified:** a real iPad and VoiceOver (use `docs/IPAD_CHECKLIST.md`), Raspberry Pi, Tailscale, cloud hosts, a live AI provider, a real Anki export, voice recording in Safari, the Leipzig frequency list.
+
+## 2026-12-24: Personal schedule and library updates
+
+- **FSRS optimiser** (the last open part of Phase 7, ADR-025): **Settings → Study & display → Personal schedule** compares the schedule with the user's own answers and offers a better one only if it predicts the newest answers better. Tested with simulated learners who forget faster than, or exactly like, the standard.
+- 16 minor and patch updates from pull request #2.
+
+**Not verified:** the optimiser with real answers; nobody has 400 yet.
