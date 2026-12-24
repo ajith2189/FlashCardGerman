@@ -647,7 +647,10 @@ export async function importKaikki(db: Db, opts: KaikkiImportOptions): Promise<K
             on e.lemma_normalised = v.target and e.pos = v.pos and e.source = ${source}
           where v.fn <> e.lemma_normalised
             and not exists (
-              select 1 from dictionary_form f where f.entry_id = e.id and f.form_normalised = v.fn)
+              -- Also when it is in the table of a homonym: "Bände" belongs to "der Band", not to "die Band".
+              select 1 from dictionary_form f join dictionary_entry h on h.id = f.entry_id
+              where f.form_normalised = v.fn and h.lemma_normalised = e.lemma_normalised
+                and h.pos = e.pos and h.source = e.source)
         `);
         stats.formOfLinked += res.rowCount ?? 0;
       };

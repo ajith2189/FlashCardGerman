@@ -3,7 +3,7 @@
  * Rule: article, plural and verb forms are returned exactly as stored. Missing data stays null/empty and is listed
  * in `missing` (never guessed, never filled from another language rule).
  */
-import { and, asc, eq, ilike, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, notInArray, sql } from 'drizzle-orm';
 import { cleanText, normalizeLemma } from '@gvs/shared';
 import type { Db } from '../../db/client.js';
 import { dictionaryEntry, dictionaryForm, tatoebaAudio } from '../../db/schema.js';
@@ -380,6 +380,22 @@ export function createLexiconService(db: Db) {
         for (const f of formRows) surfaces.add(f.form);
       }
       const nounOnly = entries.length > 0 && entries.every((e) => e.pos === 'noun');
+      // "Gehen wir?" is not an example of "das Gehen": the first word of a sentence always has a capital.
+      const alsoOtherWord =
+        nounOnly &&
+        params.entryIds !== undefined &&
+        (
+          await db
+            .select({ id: dictionaryEntry.id })
+            .from(dictionaryEntry)
+            .where(
+              and(
+                eq(dictionaryEntry.lemmaNormalised, normalised),
+                notInArray(dictionaryEntry.pos, ['noun', 'name']),
+              ),
+            )
+            .limit(1)
+        ).length > 0;
       const list = [...surfaces].slice(0, 200);
       result.forms = list;
 
@@ -389,7 +405,7 @@ export function createLexiconService(db: Db) {
         .sort((a, b) => b.length - a.length)
         .map((s) => escRe(nounOnly ? s : lower(s)));
       const whole = new RegExp(
-        `(?<![\\p{L}\\p{N}])(${alternatives.join('|')})(?![\\p{L}\\p{N}])`,
+        `${alsoOtherWord ? '(?<=[\\p{L}\\p{N},;] )' : '(?<![\\p{L}\\p{N}])'}(${alternatives.join('|')})(?![\\p{L}\\p{N}])`,
         nounOnly ? 'u' : 'iu',
       );
 

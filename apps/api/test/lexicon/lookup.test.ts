@@ -78,6 +78,48 @@ describe('lookup', () => {
     expect((await first('die Testsee')).article).toBe('die');
   });
 
+  it('example sentences of a noun belong to this noun, not to its homonyms', async () => {
+    const noun = (word: string, tag: string, plural: string) =>
+      JSON.stringify({
+        word,
+        pos: 'noun',
+        lang_code: 'de',
+        tags: [tag],
+        forms: [{ form: plural, tags: ['nominative', 'plural'] }],
+        senses: [{ glosses: ['x'] }],
+      });
+    await importKaikki(t.db, {
+      edition: 'de',
+      source: [
+        noun('Tband', 'masculine', 'Tbände'),
+        noun('Tband', 'feminine', 'Tbands'),
+        JSON.stringify({
+          word: 'Tbände',
+          pos: 'noun',
+          lang_code: 'de',
+          senses: [{ glosses: ['x'], form_of: [{ word: 'Tband' }] }],
+        }),
+        noun('Tlaufen', 'neuter', 'Tlaufens'),
+        '{"word":"tlaufen","pos":"verb","lang_code":"de","senses":[{"glosses":["x"]}]}',
+      ],
+    });
+    await t.db.execute(sql`
+      insert into tatoeba_sentence (id, text, word_count) values
+        (990001, 'Das spricht Tbände.', 3), (990002, 'Die Tbands spielen.', 3),
+        (990003, 'Tlaufen wir?', 2), (990004, 'Das Tlaufen ist gesund.', 4)`);
+    await t.db.execute(sql`
+      insert into tatoeba_translation (id, sentence_id, text)
+      select id + 1000, id, 'x' from tatoeba_sentence where id > 990000`);
+    const examples = async (q: string) => {
+      const [e] = (await service.lookup(q)).entries;
+      const r = await service.sentences({ lemma: e!.lemma, entryIds: [e!.source.entryId] });
+      return r.items.map((i) => i.german);
+    };
+    expect(await examples('die Tband')).toEqual(['Die Tbands spielen.']);
+    expect(await examples('der Tband')).toEqual(['Das spricht Tbände.']);
+    expect(await examples('das Tlaufen')).toEqual(['Das Tlaufen ist gesund.']);
+  });
+
   it('resolves an inflected form to its lemma (ging, gingen, Brote)', async () => {
     for (const q of ['ging', 'gingen', 'geht']) {
       const r = await service.lookup(q);
