@@ -29,11 +29,26 @@ Branch `feat/cards`, databases `app_test_cards` and `app_e2e_cards`, ports 3208/
 
 ## Tests
 
-TESTS_PLACEHOLDER
+| Check                                              | Result                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `pnpm typecheck`, `pnpm lint`, `pnpm format:check` | pass                                                                                   |
+| Web unit tests, all                                | 148 pass                                                                               |
+| Shared tests                                       | 15 pass                                                                                |
+| API tests of this stream                           | 47 pass (31 unit, 16 with database and foreign ids)                                    |
+| API tests, all                                     | 401 pass, 5 fail: 1 announced contract test, 4 in `test/sync/pull.test.ts` (see below) |
+| Browser tests `boosters/cards`, `study`, `offline` | 11 pass on `chromium`, 11 pass on `ipad-webkit`                                        |
+
+**The four sync failures come from the shared Postgres server.** The sync cursor uses `pg_snapshot_xmin`, which counts open transactions of all databases on the server. With a writing transaction held open in another database, exactly these four tests fail; without it all 10 in the file pass (tried before and after). In normal use this only means that some rows are sent twice.
+
+**Tests that were shown to fail** when the code is broken: the note lock, the owner filters (cloze, leeches), "only gap cards can be deleted", the split transaction, releasing the microphone, the AI label, the feature switches, shortcuts while typing, the key that leaks into the next card, and deleting recordings at sign-out.
+
+Shared-file change 2 below was applied for a trial and passed the sign-out browser test without the in-folder mechanism; it was then reverted.
+
+Playwright's WebKit has no `MediaRecorder` and no `getUserMedia`. There, a stand-in delivers the recorded file; storing, playing and deleting are real. Chromium records a tone with its real recorder.
 
 ## Open issues
 
-- **Not tested on a real iPad:** the on-screen keyboard (imitated with a changed `visualViewport`), microphone permission and playback in Safari. Playwright's WebKit is not Safari, and the recorder test uses a tone instead of a microphone.
+- **Not tested on a real iPad:** the on-screen keyboard (imitated with a changed `visualViewport`), microphone permission and playback in Safari. Recording itself has therefore never run in any WebKit.
 - **"wir" and "sie" in the present tense are usually "not listed"** for verbs that are not separable: the lexicon importer drops forms that equal the infinitive (change 4 below).
 - The table logic was tested with small fixtures, not with a full dictionary import.
 - A leech stays on the list for good, because nothing clears `card.is_leech` (study decision 6).
