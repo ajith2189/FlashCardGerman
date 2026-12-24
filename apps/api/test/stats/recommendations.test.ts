@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { recommendationSchema } from '@gvs/shared';
+import {
+  recommendationSchema,
+  recommendationListSchema,
+  type RecommendationItem,
+} from '@gvs/shared';
 import {
   card,
   dictionaryEntry,
@@ -25,10 +29,6 @@ import {
   type Profile,
 } from '../../src/modules/stats/rank.js';
 import { createRecommendationService } from '../../src/modules/stats/recommendations.js';
-import {
-  recommendationListSchema,
-  type RecommendationItem,
-} from '../../src/modules/stats/schemas.js';
 import { TOPIC_WORDS, topicOf } from '../../src/modules/stats/topics.js';
 import { createTestContext } from '../helpers.js';
 

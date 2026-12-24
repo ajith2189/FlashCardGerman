@@ -7,10 +7,10 @@ import {
   statsSummarySchema,
   type Rating,
   type UserSettings,
+  statsDetailsSchema,
 } from '@gvs/shared';
 import { studyDayEnd, studyDayStart } from '@gvs/study';
 import { card, note, reviewLog, userSettings } from '../../src/db/schema.js';
-import { statsDetailsSchema } from '../../src/modules/stats/schemas.js';
 import { createStatsService } from '../../src/modules/stats/service.js';
 import { createStudyService } from '../../src/modules/study/service.js';
 import { createTestContext } from '../helpers.js';

@@ -1,8 +1,7 @@
 /** All figures of the statistics page, as pure functions of the answers that count and the user's current cards. */
-import type { CardState } from '@gvs/shared';
+import type { CardState, StatsDetails } from '@gvs/shared';
 import { addDays, weekStart } from './days.js';
 import type { Answer } from './history.js';
-import type { StatsDetails } from './schemas.js';
 
 export const LIMITS = {
   /** Fewest review answers for which a retention percentage is shown (30 days, one week, one day). */

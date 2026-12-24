@@ -1,82 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Article, ImageCandidate, Recommendation, StatsSummary, WordType } from '@gvs/shared';
+import type {
+  AddRecommendationResult,
+  ImageCandidate,
+  RecommendationItem,
+  RecommendationList,
+  StatsDetails,
+  StatsWord,
+} from '@gvs/shared';
 import { api } from '@/lib/api';
 import { useInvalidateContent } from '@/lib/decks';
 
-/*
- * Types of the endpoints that are not in @gvs/shared yet. Source of truth:
- * apps/api/src/modules/stats/schemas.ts (docs/worklogs/stats.md asks to move them to packages/shared).
- */
-export interface Activity {
-  reviews: number;
-  correct: number;
-  retentionReviews: number;
-  retentionPassed: number;
-  retention: number | null;
-  studyMs: number;
-}
-export type DayStats = Activity & { date: string; newCards: number; words: number };
-export type WeekStats = Activity & { start: string; activeDays: number };
-export interface StatsWord {
-  noteId: string;
-  deckId: string;
-  german: string;
-  english: string;
-  article: Article | null;
-  reviews: number;
-  again: number;
-  lapses: number;
-}
-export interface StatsDetails {
-  summary: StatsSummary;
-  today: string;
-  timeZone: string;
-  dayStartHour: number;
-  firstReviewDay: string | null;
-  totalReviews: number;
-  importedReviews: number;
-  cards: {
-    new: number;
-    learning: number;
-    young: number;
-    mature: number;
-    suspended: number;
-    leeches: number;
-  };
-  dueToday: number;
-  overdue: number;
-  notesWithEstimatedLevel: number;
-  retention30: { passed: number; reviews: number; ratio: number | null };
-  time: { totalMs: number; timedReviews: number; cappedReviews: number };
-  days: DayStats[];
-  weeks: WeekStats[];
-  hardest: StatsWord[];
-  mostForgotten: StatsWord[];
-  leeches: StatsWord[];
-  limits: {
-    retention30: number;
-    retentionWeek: number;
-    retentionDay: number;
-    hardest: number;
-    matureDays: number;
-    answerCapMs: number;
-  };
-}
-
-export type RecommendationItem = Omit<Recommendation, 'article'> & {
-  article: Article | null;
-  wordType: WordType;
-  plural: string | null;
-  source: { name: string; url: string; licence: string };
-};
-export interface RecommendationList {
-  items: RecommendationItem[];
-  dictionaryReady: boolean;
-  frequencyReady: boolean;
-  aiAvailable: boolean;
-  aiUsed: boolean;
-  aiNotice: string | null;
-}
+export type { RecommendationItem, RecommendationList, StatsDetails, StatsWord };
+export type DayStats = StatsDetails['days'][number];
+/** What a day and a week have in common. */
+export type Activity = Omit<WeekStats, 'start' | 'activeDays'>;
+export type WeekStats = StatsDetails['weeks'][number];
 
 export const useStats = () =>
   useQuery({
@@ -118,11 +56,7 @@ export function useRecommendations(category: string) {
     }),
     add: useMutation({
       mutationFn: ({ id, deckId }: { id: string; deckId: string }) =>
-        api<{ noteId: string | null; created: boolean }>(
-          'POST',
-          `/api/stats/recommendations/${id}/add`,
-          { deckId },
-        ),
+        api<AddRecommendationResult>('POST', `/api/stats/recommendations/${id}/add`, { deckId }),
       onSuccess: async (_res, { id }) => {
         setStatus(id, 'added');
         await Promise.all([

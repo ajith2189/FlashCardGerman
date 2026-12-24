@@ -5,7 +5,15 @@
  */
 import { and, desc, eq, isNull, min, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { CEFR_LEVELS, createNoteSchema, normalizeLemma, type WordType } from '@gvs/shared';
+import {
+  CEFR_LEVELS,
+  createNoteSchema,
+  normalizeLemma,
+  type WordType,
+  type RecommendationItem,
+  type RecommendationList,
+  type RecommendationQuery,
+} from '@gvs/shared';
 import type { AppContext } from '../../context.js';
 import type { Db } from '../../db/client.js';
 import {
@@ -30,7 +38,6 @@ import { createLexiconService } from '../lexicon/service.js';
 import type { LexiconService, LookupEntry } from '../lexicon/service.js';
 import { pgArray } from '../lexicon/sql.js';
 import { diversify, rankCandidates, type Candidate, type Profile, type Scored } from './rank.js';
-import type { RecommendationItem, RecommendationList, RecommendationQuery } from './schemas.js';
 import { loadAnswers } from './service.js';
 import { STARTER_TOPICS, isCategory, topicEntries, topicOf, type Category } from './topics.js';
 

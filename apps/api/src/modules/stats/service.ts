@@ -1,5 +1,12 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { cardMemorySchema, type CardMemory, type CardState, type UserSettings } from '@gvs/shared';
+import {
+  cardMemorySchema,
+  type CardMemory,
+  type CardState,
+  type UserSettings,
+  type StatsDetails,
+  type StatsWord,
+} from '@gvs/shared';
 import { getScheduler, validTimeZone } from '@gvs/study';
 import type { Db } from '../../db/client.js';
 import { card, deck, note, reviewLog } from '../../db/schema.js';
@@ -13,7 +20,6 @@ import {
 } from './compute.js';
 import { createDayKey } from './days.js';
 import { answersFromLog, cardsToReplay, type Answer, type LogEvent } from './history.js';
-import type { StatsDetails, StatsWord } from './schemas.js';
 
 /** All answers of a user that count, oldest first. Shared by the statistics and the recommendations. */
 export async function loadAnswers(db: Db, userId: string): Promise<Answer[]> {

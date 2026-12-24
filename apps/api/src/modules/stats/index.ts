@@ -5,7 +5,7 @@ import { createAiService } from '../ai/service.js';
 import { createLexiconService } from '../lexicon/service.js';
 import type { ModuleFactory } from '../types.js';
 import { createRecommendationService } from './recommendations.js';
-import { addRecommendationSchema, recommendationQuerySchema } from './schemas.js';
+import { addRecommendationSchema, recommendationQuerySchema } from '@gvs/shared';
 import { createStatsService } from './service.js';
 
 /**
