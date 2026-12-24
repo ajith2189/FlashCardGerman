@@ -3,7 +3,7 @@
  * hermitdave FrequencyWords (`word count`). No openly licensed German CEFR list exists (ADR-012), so the band is a
  * frequency band and the CEFR level derived from it is ALWAYS an estimate.
  */
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { CefrLevel } from '@gvs/shared';
 import { cleanText, normalizeLemma } from '@gvs/shared';
 import type { Db } from '../../db/client.js';
@@ -157,5 +157,7 @@ export async function importFrequency(
     }
   });
   stats.words = rows.length;
+  // Without fresh statistics the first lookups after a bulk load get slow query plans.
+  await db.execute(sql`analyze word_frequency`);
   return stats;
 }

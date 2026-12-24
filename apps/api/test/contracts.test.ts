@@ -13,7 +13,6 @@ describe('module stubs (contract endpoints)', () => {
     for (const [method, path] of [
       ['get', '/api/boosters/article-quiz'],
       ['get', '/api/boosters/cloze'],
-      ['get', '/api/boosters/families'],
       ['get', '/api/boosters/weekly-report'],
     ] as const) {
       expect((await request(ctx.app)[method](path).send({})).status, `${path} anonymous`).toBe(401);

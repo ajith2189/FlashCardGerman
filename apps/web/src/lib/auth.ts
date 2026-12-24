@@ -1,3 +1,4 @@
+import { clearReader } from '@/features/boosters/reader/reader-store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoginInput, Me, RegisterWithInviteInput, UserSettings } from '@gvs/shared';
 import { api, ApiError } from './api';
@@ -55,6 +56,7 @@ export function useLogout() {
       return api('POST', '/api/auth/sign-out', {});
     },
     onSettled: () => {
+      clearReader();
       qc.clear();
       qc.setQueryData(meKey, null);
     },

@@ -232,6 +232,8 @@ export async function importTatoeba(
     await flushAudio(db, batch, stats);
     progress('tatoeba-audio');
   }
+  // Without fresh statistics the first lookups after a bulk load get slow query plans.
+  await db.execute(sql`analyze tatoeba_sentence, tatoeba_translation, tatoeba_audio`);
   return stats;
 }
 
