@@ -12,8 +12,14 @@ test-results/
 blob-report/
 .vite/
 *.tsbuildinfo
-data/
-backups/
+/apps/*/data/
+/data/*
+!/data/lexicon/
+/data/lexicon/*
+!/data/lexicon/.gitkeep
+# The folders themselves are in the repository: otherwise Docker creates them, owned by root.
+backups/*
+!backups/.gitkeep
 
 # Claude Code worker worktrees
 .claude/worktrees/

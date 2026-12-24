@@ -6,7 +6,10 @@ umask 077
 cd "$(dirname "$0")/.."
 
 dir="backups/manual/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$(dirname "$dir")"
+if ! mkdir -p backups/manual 2>/dev/null || [[ ! -w backups/manual ]]; then
+  echo "The folder backups/ belongs to another user. Fix it once: sudo chown \"\$(id -u):\$(id -g)\" backups" >&2
+  exit 1
+fi
 mkdir "$dir" # fails if it exists: a backup is never overwritten
 chmod 700 "$dir" # it holds everything; umask alone is not enough on folders with default ACLs
 
