@@ -9,6 +9,7 @@ import {
   listeningDrillSchema,
 } from '@gvs/shared';
 import {
+  boosterResult,
   card,
   confusablePair,
   dictionaryEntry,
@@ -268,6 +269,25 @@ describe('GET /boosters/gender-mastery', () => {
     expect(m.oftenWrong).toEqual([]);
     expect((await mastery(b)).oftenWrong).toHaveLength(1);
   });
+});
+
+it('a result stored for another user never counts, even if it names my word', async () => {
+  const [a, b] = [await ctx.createUser(), await ctx.createUser()];
+  const d = await deckOf(a);
+  const x = await noun(a, d, 'der', 'Garten');
+  await noun(a, d, 'das', 'Fenster');
+  // The API refuses this; the queries must not rely on it.
+  await ctx.db.insert(boosterResult).values(
+    ['article-quiz', 'typing'].map((kind) => ({
+      userId: b.id,
+      kind,
+      noteId: x.id,
+      correct: false,
+      payload: { answer: 'Fenster' },
+    })),
+  );
+  expect((await mastery(a)).overall.answers).toBe(0);
+  expect((await confusables(a)).pairs).toEqual([]);
 });
 
 describe('GET /boosters/listening', () => {
