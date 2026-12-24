@@ -532,7 +532,6 @@ describe('/boosters/confusables', () => {
     const start = performance.now();
     const res = await confusables(u);
     const ms = performance.now() - start;
-    console.info(`GET confusables with 5,000 notes: ${ms.toFixed(0)} ms, ${res.total} pairs`);
     expect(res.pairs).toHaveLength(30);
     expect(ms).toBeLessThan(5000);
   });

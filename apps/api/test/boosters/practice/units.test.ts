@@ -283,7 +283,7 @@ describe('detecting pairs', () => {
       const start = performance.now();
       const pairs = run(rows);
       const ms = performance.now() - start;
-      console.info(`5,000 words: ${ms.toFixed(0)} ms, ${pairs.length} pairs`);
+      expect(pairs.length).toBeGreaterThan(1000);
       expect(ms).toBeLessThan(5000);
     }
   });
