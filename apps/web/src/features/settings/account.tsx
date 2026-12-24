@@ -10,6 +10,9 @@ import { Alert, Card } from '@/components/ui/card';
 import { TextField } from '@/components/ui/field';
 import { api } from '@/lib/api';
 import { meKey, useLogout, useMe } from '@/lib/auth';
+import { forgetLocalUser } from '@/lib/offline';
+
+const cleanUpFailed = (err: unknown) => console.error('Local clean-up failed', err);
 
 function describeDevice(ua: string | null) {
   if (!ua) return 'Unknown device';
@@ -117,6 +120,7 @@ function Sessions() {
   const revokeAll = useMutation({
     mutationFn: () => api('POST', '/api/me/sessions/revoke-all', { keepCurrent: false }),
     onSuccess: () => {
+      void forgetLocalUser().catch(cleanUpFailed);
       qc.clear();
       qc.setQueryData(meKey, null);
       navigate('/login');
@@ -174,6 +178,7 @@ function DeleteAccount() {
   const del = useMutation({
     mutationFn: () => api('DELETE', '/api/me', { password }),
     onSuccess: () => {
+      void forgetLocalUser({ accountDeleted: true }).catch(cleanUpFailed);
       qc.clear();
       qc.setQueryData(meKey, null);
       navigate('/login');

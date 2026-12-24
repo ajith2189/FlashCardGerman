@@ -327,7 +327,7 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           // An older event arrived late (offline device): rebuild the card from its whole log.
           const events = await replayEvents(tx, userId, row.id);
           events.push({ kind: 'review', rating: input.rating, reviewedAt });
-          after = scheduler.replay(events, row.createdAt);
+          after = scheduler.replay(events, row.createdAt, await loadBase(tx, userId, row.id));
         }
         const leech = row.isLeech || isLeech(after.lapses, settings.leechThreshold);
 
@@ -394,12 +394,11 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           .where(
             and(
               eq(reviewLog.userId, userId),
-              eq(reviewLog.kind, 'undo'),
-              sql`(${reviewLog.clientReviewId} = ${input.clientReviewId} or ${reviewLog.undoesReviewId} = ${target.clientReviewId})`,
+              sql`(${reviewLog.clientReviewId} = ${input.clientReviewId} or (${reviewLog.kind} = 'undo' and ${reviewLog.undoesReviewId} = ${target.clientReviewId}))`,
             ),
           );
         const same = undos.find((u) => u.clientReviewId === input.clientReviewId);
-        if (same && same.undoesReviewId !== target.clientReviewId)
+        if (same && (same.kind !== 'undo' || same.undoesReviewId !== target.clientReviewId))
           throw new HttpError(
             409,
             'Conflict',
@@ -410,8 +409,11 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
 
         const before = snapshotOf(row);
         const remaining = (await replayLogs(tx, userId, row.id)).filter((l) => l.id !== target.id);
+        // The stored snapshot is only right if nothing else happened to the card since: neither a later answer nor an
+        // older one that arrived late.
         const later = remaining.some(
           (l) =>
+            l.receivedAt.getTime() > target.receivedAt.getTime() ||
             l.reviewedAt.getTime() > target.reviewedAt.getTime() ||
             (l.reviewedAt.getTime() === target.reviewedAt.getTime() &&
               l.receivedAt.getTime() > target.receivedAt.getTime()),
@@ -422,7 +424,8 @@ export function createStudyService(db: Db, getSettings: (userId: string) => Prom
           restored = stored; // exact state from before the review
         } else {
           const events: ReplayEvent[] = remaining.map(toEvent);
-          const m = scheduler.replay(events, row.createdAt);
+          const base = await loadBase(tx, userId, row.id);
+          const m = scheduler.replay(events, row.createdAt, base);
           restored = { ...m, isLeech: isLeech(m.lapses, settings.leechThreshold) };
         }
         if (remaining.length === 0 && !stored)
@@ -487,6 +490,37 @@ async function replayLogs(tx: Tx, userId: string, cardId: string): Promise<LogRo
       ),
     )
     .orderBy(asc(reviewLog.reviewedAt), asc(reviewLog.receivedAt), asc(reviewLog.id));
+}
+
+/**
+ * What a card looked like before its first logged review: usually new (undefined), but it can be an imported schedule.
+ * Undone reviews count here, because their snapshot is just as valid.
+ */
+export function baseMemory(
+  logs: ReadonlyArray<Pick<LogRow, 'stateBefore'>>,
+): CardMemory | undefined {
+  return logs
+    .flatMap((l) => {
+      const p = cardMemorySchema.safeParse(l.stateBefore);
+      return p.success ? [p.data] : [];
+    })
+    .reduce<CardMemory | undefined>((a, b) => (!a || b.reps < a.reps ? b : a), undefined);
+}
+
+async function loadBase(tx: Tx, userId: string, cardId: string): Promise<CardMemory | undefined> {
+  return baseMemory(
+    await tx
+      .select({ stateBefore: reviewLog.stateBefore })
+      .from(reviewLog)
+      .where(
+        and(
+          eq(reviewLog.userId, userId),
+          eq(reviewLog.cardId, cardId),
+          inArray(reviewLog.kind, ['review', 'import', 'manual_reset']),
+        ),
+      )
+      .orderBy(asc(reviewLog.receivedAt), asc(reviewLog.reviewedAt), asc(reviewLog.id)),
+  );
 }
 
 async function replayEvents(tx: Tx, userId: string, cardId: string): Promise<ReplayEvent[]> {

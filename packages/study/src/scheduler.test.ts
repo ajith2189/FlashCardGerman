@@ -100,4 +100,14 @@ describe('replay', () => {
     expect(r.reps).toBe(1);
     expect(r.state).toBe('learning');
   });
+
+  it('starts from a base state and skips events that are older than it', async () => {
+    const s = await getScheduler();
+    const base = s.review(newMemory(t0), 'easy', day(5));
+    const later = day(20);
+    expect(s.replay([ev('again', day(1)), ev('good', later)], t0, base)).toEqual(
+      s.review(base, 'good', later),
+    );
+    expect(s.replay([], t0, base)).toEqual(base);
+  });
 });

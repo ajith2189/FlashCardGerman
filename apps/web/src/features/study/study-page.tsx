@@ -5,9 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Alert, Card, PageHeader } from '@/components/ui/card';
 import { useSettings } from '@/lib/auth';
 import { useDecks } from '@/lib/decks';
-import { fetchStudyQueue, studyQueueKey } from '@/lib/study/queue-api';
+import type { SyncStatus } from '@/lib/offline/engine';
+import { useOfflineEngine, useSyncStatus } from '@/lib/offline/hooks';
+import { UnavailableMediaContext } from '@/lib/offline/media-context';
+import { createOfflineTransport } from '@/lib/offline/transport';
+import { loadStudyQueue } from '@/lib/study/load-queue';
+import { studyQueueKey } from '@/lib/study/queue-api';
 import { ReviewSender } from '@/lib/study/review-sender';
 import { StudySession } from './study-session';
+
+const NOTHING = {};
 
 /**
  * Study screen, mounted at `/study/*`. `/study` offers the deck chooser; `/study/all` studies every deck;
@@ -25,13 +32,20 @@ export function StudyPage() {
 }
 
 function DeckChooser() {
+  const engine = useOfflineEngine();
+  const status = useSyncStatus(engine);
+  const settings = useSettings();
   const decks = useDecks();
   const navigate = useNavigate();
   const all = useQuery({
-    queryKey: studyQueueKey(undefined, -1),
-    queryFn: () => fetchStudyQueue(undefined, 1),
+    queryKey: [...studyQueueKey(undefined, -1), status?.online],
+    queryFn: () => loadStudyQueue(engine, undefined, settings.data!, 1),
+    enabled: Boolean(settings.data),
+    networkMode: 'always',
+    retry: false,
     gcTime: 0,
   });
+  const offline = status !== null && (!status.online || all.data?.source === 'device');
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Card className="space-y-3">
@@ -39,14 +53,15 @@ function DeckChooser() {
         <p className="text-muted">
           {all.data
             ? `${all.data.counts.review + all.data.counts.learning} due, ${all.data.counts.new} new today`
-            : 'Checking what is due…'}
+            : (all.error?.message ?? 'Checking what is due…')}
         </p>
-        <Button size="lg" onClick={() => navigate('/study/all')}>
-          Study all decks
+        <Button size="lg" disabled={all.isError} onClick={() => navigate('/study/all')}>
+          {offline ? 'Study all downloaded decks' : 'Study all decks'}
         </Button>
       </Card>
-      {decks.error && <Alert tone="danger">{decks.error.message}</Alert>}
-      {decks.data && decks.data.length > 0 && (
+      {offline && <DownloadedDecks status={status} />}
+      {!offline && decks.error && <Alert tone="danger">{decks.error.message}</Alert>}
+      {!offline && decks.data && decks.data.length > 0 && (
         <Card className="space-y-2">
           <h2 className="text-lg font-semibold">One deck</h2>
           <ul className="space-y-2">
@@ -66,7 +81,7 @@ function DeckChooser() {
           </ul>
         </Card>
       )}
-      {decks.data?.length === 0 && (
+      {!offline && decks.data?.length === 0 && (
         <Alert>
           You have no decks yet.{' '}
           <Link className="underline" to="/decks">
@@ -79,10 +94,47 @@ function DeckChooser() {
   );
 }
 
+/** Offline, only the decks on this device can be studied. */
+function DownloadedDecks({ status }: { status: SyncStatus }) {
+  const engine = useOfflineEngine();
+  const settings = useSettings();
+  const decks = useQuery({
+    queryKey: ['offline', 'chooser', status.pending, status.downloads, status.meta],
+    queryFn: () => engine!.overview(settings.data!),
+    enabled: Boolean(engine && settings.data),
+    networkMode: 'always',
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
+  if (!decks.data || decks.data.length === 0) return null;
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-lg font-semibold">Downloaded decks</h2>
+      <ul className="space-y-2">
+        {decks.data.map((d) => (
+          <li key={d.id}>
+            <Link
+              to={`/study/${d.id}`}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border px-4 py-2 hover:bg-surface-muted"
+            >
+              <span className="font-medium">{d.name}</span>
+              <span className="text-sm text-muted">
+                {d.due} due, {d.fresh} new
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function StudyRun({ deckId }: { deckId: string | undefined }) {
   const settings = useSettings();
-  // One sender per page: unsent answers survive "check for more cards".
-  const sender = useMemo(() => new ReviewSender(), []);
+  const engine = useOfflineEngine();
+  const status = useSyncStatus(engine);
+  // One sender per page. It hands every answer to the device's queue, which survives a reload.
+  const sender = useMemo(() => new ReviewSender(createOfflineTransport(engine)), [engine]);
   useEffect(() => {
     const retry = () => void sender.flush();
     window.addEventListener('online', retry);
@@ -96,19 +148,23 @@ function StudyRun({ deckId }: { deckId: string | undefined }) {
   const queue = useQuery({
     queryKey: studyQueueKey(deckId, run),
     queryFn: async () => {
-      await sender.flush(); // send what is pending first, so answered cards are not offered again
-      const q = await fetchStudyQueue(deckId);
+      await sender.flush(); // hand over what is pending first, so answered cards are not offered again
+      const q = await loadStudyQueue(engine, deckId, settings.data!);
       const pending = sender.pendingCardIds();
       return { ...q, cards: q.cards.filter((c) => !pending.has(c.cardId)) };
     },
+    enabled: Boolean(settings.data),
+    networkMode: 'always', // offline, the queue comes from the device
     gcTime: 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    retry: 1,
+    refetchOnReconnect: false,
+    retry: false,
   });
 
-  if (queue.isPending || settings.isPending) return <p className="text-muted">Loading cards…</p>;
-  if (queue.error || settings.error || !queue.data || !settings.data) {
+  if (settings.isPending || (queue.isPending && settings.data))
+    return <p className="text-muted">Loading cards…</p>;
+  if (!queue.data || !settings.data) {
     return (
       <Card className="space-y-3">
         <Alert tone="danger">
@@ -125,13 +181,16 @@ function StudyRun({ deckId }: { deckId: string | undefined }) {
       </Card>
     );
   }
+  const offline = status !== null && !status.online;
   return (
-    <StudySession
-      key={run}
-      cards={queue.data.cards}
-      settings={settings.data}
-      sender={sender}
-      onMore={() => setRun((n) => n + 1)}
-    />
+    <UnavailableMediaContext value={offline ? queue.data.unavailable : NOTHING}>
+      <StudySession
+        key={run}
+        cards={queue.data.cards}
+        settings={settings.data}
+        sender={sender}
+        onMore={() => setRun((n) => n + 1)}
+      />
+    </UnavailableMediaContext>
   );
 }

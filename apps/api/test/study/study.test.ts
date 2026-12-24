@@ -461,6 +461,78 @@ describe('POST /api/study/reviews/undo', () => {
   });
 });
 
+describe('late answers and imported schedules', () => {
+  const MIN = 60_000;
+  const DAY = 86_400_000;
+
+  /** A card with a schedule that did not come from this app's log (an import without review history). */
+  async function importedCard() {
+    const u = await ctx.createUser();
+    await makeDeck(u.agent, 'Imported', 1);
+    const [c] = await cardsOf(u.id);
+    const lastReview = new Date(Date.now() - 30 * DAY);
+    await ctx.db
+      .update(card)
+      .set({
+        state: 'review',
+        stability: 40,
+        difficulty: 5,
+        reps: 12,
+        lapses: 1,
+        scheduledDays: 29,
+        lastReview,
+        due: new Date(lastReview.getTime() + 29 * DAY),
+      })
+      .where(eq(card.id, c!.id));
+    return { ...u, cardId: c!.id };
+  }
+
+  it('keeps an older answer that arrived late when a newer one is undone', async () => {
+    const u = await ctx.createUser();
+    await makeDeck(u.agent, 'Late', 1);
+    const [c] = await cardsOf(u.id);
+    const newer = randomUUID();
+    const now = Date.now();
+    await review(u.agent, c!.id, 'good', new Date(now - 5 * MIN), newer);
+    expect((await review(u.agent, c!.id, 'again', new Date(now - 60 * MIN))).status).toBe(201);
+    expect((await undo(u.agent, newer)).status).toBe(200);
+    const [after] = await cardsOf(u.id);
+    expect(after!.reps).toBe(1);
+    expect(after!.lastReview!.getTime()).toBe(now - 60 * MIN);
+  });
+
+  it('replays a late answer on top of an imported schedule, not from a new card', async () => {
+    const u = await importedCard();
+    const now = Date.now();
+    await review(u.agent, u.cardId, 'good', new Date(now - MIN));
+    await review(u.agent, u.cardId, 'good', new Date(now - 2 * DAY));
+    const [after] = await cardsOf(u.id);
+    expect(after).toMatchObject({ state: 'review', reps: 14, lapses: 1 });
+    expect(after!.stability).toBeGreaterThan(40);
+  });
+
+  it('keeps the imported schedule when an answer in the middle is undone', async () => {
+    const u = await importedCard();
+    const now = Date.now();
+    const first = randomUUID();
+    await review(u.agent, u.cardId, 'again', new Date(now - 2 * DAY), first);
+    await review(u.agent, u.cardId, 'good', new Date(now - MIN));
+    expect((await undo(u.agent, first)).status).toBe(200);
+    const [after] = await cardsOf(u.id);
+    expect(after).toMatchObject({ state: 'review', reps: 13, lapses: 1 });
+  });
+
+  it('answers 409 when an undo reuses the id of a review', async () => {
+    const u = await ctx.createUser();
+    await makeDeck(u.agent, 'Ids', 1);
+    const [c] = await cardsOf(u.id);
+    const id = randomUUID();
+    await review(u.agent, c!.id, 'good', new Date(), id);
+    expect((await undo(u.agent, id, id)).status).toBe(409);
+    expect((await cardsOf(u.id))[0]!.reps).toBe(1);
+  });
+});
+
 describe('GET /api/study/cards/:id/preview', () => {
   it('returns the card with predicted due dates, 404 for foreign or malformed ids', async () => {
     const a = await ctx.createUser();

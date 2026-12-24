@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoginInput, Me, RegisterWithInviteInput, UserSettings } from '@gvs/shared';
 import { api, ApiError } from './api';
+import { forgetLocalUser } from './offline';
 
 export const meKey = ['me'] as const;
 export const settingsKey = ['me', 'settings'] as const;
@@ -48,7 +49,11 @@ export function useRegister() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api('POST', '/api/auth/sign-out', {}),
+    mutationFn: async () => {
+      // A clean-up that fails must never keep the user signed in.
+      await forgetLocalUser().catch((err) => console.error('Local clean-up failed', err));
+      return api('POST', '/api/auth/sign-out', {});
+    },
     onSettled: () => {
       qc.clear();
       qc.setQueryData(meKey, null);
