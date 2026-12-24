@@ -324,6 +324,8 @@ export function createLexiconService(db: Db) {
 
     async sentences(params: {
       lemma: string;
+      /** Only the forms of these entries: "Geh!" is an example of "gehen", not of "das Gehen". */
+      entryIds?: string[];
       limit?: number;
       offset?: number;
     }): Promise<SentenceResult> {
@@ -345,7 +347,11 @@ export function createLexiconService(db: Db) {
       let entries = await db
         .select({ id: dictionaryEntry.id, lemma: dictionaryEntry.lemma, pos: dictionaryEntry.pos })
         .from(dictionaryEntry)
-        .where(eq(dictionaryEntry.lemmaNormalised, normalised));
+        .where(
+          params.entryIds
+            ? inArray(dictionaryEntry.id, params.entryIds)
+            : eq(dictionaryEntry.lemmaNormalised, normalised),
+        );
       if (entries.length === 0) {
         entries = await db
           .selectDistinct({

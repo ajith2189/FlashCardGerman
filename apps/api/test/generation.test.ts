@@ -141,6 +141,41 @@ describe('buildDraft (pure)', () => {
     expect(typed.needsConfirmation).not.toContain('article');
   });
 
+  it('the same article with another plural is another word too, and its sentences are marked', async () => {
+    const line = (plural: string, en: string) =>
+      JSON.stringify({
+        word: 'Prüfbank',
+        pos: 'noun',
+        lang_code: 'de',
+        forms: [{ form: plural, tags: ['plural'] }],
+        senses: [{ glosses: [en], tags: ['feminine'] }],
+      });
+    await importKaikki(t.db, {
+      edition: 'en',
+      source: [line('Prüfbänke', 'bench'), line('Prüfbanken', 'money institute')],
+    });
+    const [entry, ...otherEntries] = (await lexicon.lookup('die Prüfbank')).entries;
+    const sentence = {
+      sentenceId: 1,
+      german: 'Die Prüfbank ist zu.',
+      english: 'It is closed.',
+      author: 'a',
+      licence: 'CC BY 2.0',
+    } as never;
+    const d = buildDraft({
+      ...base,
+      input: 'x',
+      entry: entry!,
+      otherEntries,
+      sentences: [sentence],
+    });
+    expect(d.needsConfirmation).toContain('plural');
+    expect(d.needsConfirmation).not.toContain('article');
+    const other = entry!.plurals[0] === 'Prüfbänke' ? 'Prüfbanken' : 'Prüfbänke';
+    expect(d.fields.plural!.warnings.join()).toContain(other);
+    expect(d.fields['examples.0']!.warnings).toHaveLength(1);
+  });
+
   it('never invents an article: without data the noun needs one from the user', () => {
     const d = buildDraft({
       ...base,

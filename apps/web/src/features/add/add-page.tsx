@@ -49,7 +49,13 @@ function Draft({
   const d = preview.draft;
   const invalidate = useInvalidateContent();
   const [f, setF] = useState<Form>(toForm(d));
-  const [useEx, setUseEx] = useState<boolean[]>(d.examples.map(() => true));
+  const [useEx, setUseEx] = useState<boolean[]>(
+    // Sentences that may show another meaning of the word are not taken over unasked.
+    d.examples.map((_, i) => {
+      const meta = d.fields[`examples.${i}`];
+      return !(meta?.source === 'tatoeba' && meta.warnings.length > 0);
+    }),
+  );
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();

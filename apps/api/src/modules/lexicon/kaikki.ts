@@ -205,7 +205,11 @@ const PERSONS: Record<string, string[]> = {
   sie: ['third-person', 'plural'],
 };
 /** The table of "ihr" also lists "dich" and "es". Pages such as "euch" say themselves whose form they are. */
-const PERSONAL_PRONOUNS = new Set(['ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'Sie']);
+const PERSONAL_PRONOUNS = new Set(
+  'ich du er sie es wir ihr Sie mich dich sich uns euch mir dir ihm ihn ihnen Ihnen meiner deiner seiner ihrer'.split(
+    ' ',
+  ),
+);
 
 /**
  * The tables contain more than forms: abbreviations, the male or female counterpart ("Bruder" for "Schwester"),

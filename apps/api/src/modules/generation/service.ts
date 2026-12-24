@@ -99,12 +99,28 @@ export interface DraftParts {
 }
 
 /** Pure: turns the pieces into a draft with provenance. Dictionary data always wins; AI only fills gaps. */
+/** Nouns that are spelled the same but are other words: another article, or the same article with another plural. */
+function otherNouns(e: LookupEntry, all: LookupEntry[]): LookupEntry[] {
+  if (e.pos !== 'noun') return [];
+  const seen = new Set<string>();
+  return all.filter((o) => {
+    if (o.pos !== 'noun' || o.lemma !== e.lemma || !o.article) return false;
+    const samePlural =
+      [e, o].some((x) => x.plurals.length === 0) || o.plurals.some((x) => e.plurals.includes(x));
+    if (o.article === e.article && samePlural) return false;
+    const key = o.article === e.article ? `${o.article} ${o.plurals[0]}` : o.article;
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
 export function buildDraft(p: DraftParts): GenerationDraft {
   const fields: Record<string, FieldProvenance> = {};
   const needs = new Set<string>();
   const e = p.entry;
   const ai = p.ai;
   const aiRef = p.aiModel ? `ai:${p.aiModel}` : 'ai';
+
+  const homonyms = e ? otherNouns(e, p.otherEntries ?? []) : [];
 
   let wordType: WordType = p.inputType === 'word' ? 'other' : p.inputType;
   let german = cleanText(p.input);
@@ -145,8 +161,7 @@ export function buildDraft(p: DraftParts): GenerationDraft {
         if (mismatch) needs.add('article');
         // "der See" and "die See" are two words. Unless the article was typed, nobody but the user knows which.
         const others = new Map(
-          (p.otherEntries ?? [])
-            .filter((o) => o.pos === 'noun' && o.lemma === e.lemma && o.article)
+          homonyms
             .filter((o) => o.article !== e.article)
             .map((o) => [`${o.article} ${o.lemma}`, o.glossesEn[0] ?? o.glossesDe[0]]),
         );
@@ -161,6 +176,15 @@ export function buildDraft(p: DraftParts): GenerationDraft {
       if (e.plurals[0]) {
         plural = e.plurals[0];
         fields.plural = prov('dictionary', 0.9, e.source.entryId);
+        // "die Bank" is a bench (Bänke) or a bank (Banken): same article, but two words.
+        const others = homonyms.filter((o) => o.article === e.article);
+        if (others.length > 0) needs.add('plural');
+        for (const o of others) {
+          const meaning = o.glossesEn[0] ?? o.glossesDe[0];
+          fields.plural.warnings.push(
+            `With the plural “${o.plurals[0]}” it is another word${meaning ? ` (${meaning})` : ''}. Change the plural and the English if you mean that one.`,
+          );
+        }
       }
     }
     if (wordType === 'verb') {
@@ -261,7 +285,14 @@ export function buildDraft(p: DraftParts): GenerationDraft {
   if (category) fields.category = prov('ai', 0.6, aiRef);
 
   const examples: GenerationDraft['examples'] = p.sentences.slice(0, 3).map((s, i) => {
-    fields[`examples.${i}`] = prov('tatoeba', 0.8, `tatoeba:${s.sentenceId}`);
+    fields[`examples.${i}`] = prov(
+      'tatoeba',
+      homonyms.length > 0 ? 0.4 : 0.8,
+      `tatoeba:${s.sentenceId}`,
+      homonyms.length > 0
+        ? [`“${german}” has several meanings. Use this sentence only if it fits yours.`]
+        : [],
+    );
     return {
       german: s.german,
       english: s.english,
@@ -411,8 +442,17 @@ export function createGenerationService(
         otherEntries = looked.entries.slice(1);
         const lemma = entry?.lemma ?? stripArticle(input);
         if (entry)
-          sentences = (await deps.lexicon.sentences({ lemma: entry.lemma, limit: 3, offset: 0 }))
-            .items;
+          sentences = (
+            await deps.lexicon.sentences({
+              lemma: entry.lemma,
+              entryIds: looked.entries
+                .filter((o) => o.lemma === entry!.lemma && o.pos === entry!.pos)
+                .filter((o) => o.article === entry!.article)
+                .map((o) => o.source.entryId),
+              limit: 3,
+              offset: 0,
+            })
+          ).items;
         band = await frequencyBand(lemma);
       }
 
