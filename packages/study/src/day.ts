@@ -3,17 +3,29 @@
  * (`timeZone` setting, default Europe/Berlin; an invalid zone falls back to UTC). All functions are pure.
  */
 
+/** Creating a formatter is far slower than using it. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(timeZone: string): Intl.DateTimeFormat {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formatters.set(timeZone, f);
+  }
+  return f;
+}
+
 function parts(date: Date, timeZone: string) {
-  const f = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  const f = formatter(timeZone);
   const o: Record<string, number> = {};
   for (const p of f.formatToParts(date)) if (p.type !== 'literal') o[p.type] = Number(p.value);
   return o as {
@@ -28,7 +40,7 @@ function parts(date: Date, timeZone: string) {
 
 export function validTimeZone(timeZone: string): string {
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone });
+    formatter(timeZone);
     return timeZone;
   } catch {
     return 'UTC';
@@ -42,42 +54,46 @@ function offsetMs(date: Date, timeZone: string): number {
   return asUtc - Math.floor(date.getTime() / 1000) * 1000;
 }
 
-/** The instant at which wall-clock time y-m-d hour:00 occurs in `timeZone` (DST gaps resolve forward). */
+const DAY_MS = 24 * 3600_000;
+
+/**
+ * The instant at which wall-clock time y-m-d hour:00 occurs in `timeZone`. A time that occurs twice (clocks go
+ * back) means the first one; a time that is skipped (clocks go forward) resolves forward, 02:00 to 03:00.
+ */
 function zonedInstant(y: number, m: number, d: number, hour: number, timeZone: string): Date {
-  const guess = Date.UTC(y, m - 1, d, hour, 0, 0);
-  let t = guess - offsetMs(new Date(guess), timeZone);
-  t = guess - offsetMs(new Date(t), timeZone);
-  return new Date(t);
+  const wall = Date.UTC(y, m - 1, d, hour, 0, 0);
+  // The offsets on both sides of a clock change that could affect this time.
+  const before = offsetMs(new Date(wall - DAY_MS), timeZone);
+  const after = offsetMs(new Date(wall + DAY_MS), timeZone);
+  const isAt = (offset: number) => offsetMs(new Date(wall - offset), timeZone) === offset;
+  // Neither fits when the time was skipped: counting on with the old offset lands behind the gap.
+  return new Date(wall - (!isAt(before) && isAt(after) ? after : before));
+}
+
+/** `dayStartHour` o'clock on the calendar day of the study day containing `now`, or `plusDays` later. */
+function studyDayBoundary(now: Date, timeZone: string, dayStartHour: number, plusDays: number) {
+  const tz = validTimeZone(timeZone);
+  const p = parts(now, tz);
+  // Before the day-start hour we are still in the previous calendar day's study day.
+  const day = p.day - (p.hour < dayStartHour ? 1 : 0) + plusDays;
+  const date = new Date(Date.UTC(p.year, p.month - 1, day));
+  return zonedInstant(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+    dayStartHour,
+    tz,
+  );
 }
 
 /** Start (inclusive) of the study day that contains `now`. */
 export function studyDayStart(now: Date, timeZone: string, dayStartHour: number): Date {
-  const tz = validTimeZone(timeZone);
-  const p = parts(now, tz);
-  // Before the day-start hour we are still in the previous calendar day's study day.
-  const base = new Date(Date.UTC(p.year, p.month - 1, p.day - (p.hour < dayStartHour ? 1 : 0)));
-  return zonedInstant(
-    base.getUTCFullYear(),
-    base.getUTCMonth() + 1,
-    base.getUTCDate(),
-    dayStartHour,
-    tz,
-  );
+  return studyDayBoundary(now, timeZone, dayStartHour, 0);
 }
 
 /** Start of the next study day (exclusive end of the current one). Handles 23/25-hour DST days. */
 export function studyDayEnd(now: Date, timeZone: string, dayStartHour: number): Date {
-  const tz = validTimeZone(timeZone);
-  const start = studyDayStart(now, tz, dayStartHour);
-  const p = parts(new Date(start.getTime() + 12 * 3600_000), tz);
-  const next = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
-  return zonedInstant(
-    next.getUTCFullYear(),
-    next.getUTCMonth() + 1,
-    next.getUTCDate(),
-    dayStartHour,
-    tz,
-  );
+  return studyDayBoundary(now, timeZone, dayStartHour, 1);
 }
 
 export interface DailyLimits {

@@ -34,6 +34,59 @@ describe('study day', () => {
     );
   });
 
+  it('resolves a day start inside the skipped hour forward, west and east of UTC', () => {
+    const newYork = new Date('2026-03-08T06:30:00Z'); // 01:30 local, clocks jump from 02:00 to 03:00
+    expect(studyDayEnd(newYork, 'America/New_York', 2).toISOString()).toBe(
+      '2026-03-08T07:00:00.000Z',
+    );
+    const berlin = new Date('2026-03-29T00:30:00Z'); // 01:30 local
+    expect(studyDayEnd(berlin, 'Europe/Berlin', 2).toISOString()).toBe('2026-03-29T01:00:00.000Z');
+  });
+
+  it('starts at the first occurrence of an hour that is repeated', () => {
+    const berlin = new Date('2026-10-25T00:30:00Z'); // 02:30 for the first time
+    expect(studyDayStart(berlin, 'Europe/Berlin', 2).toISOString()).toBe(
+      '2026-10-25T00:00:00.000Z',
+    );
+  });
+
+  it('is one day long when it starts in the afternoon', () => {
+    const now = new Date('2026-01-15T20:00:00Z');
+    expect(studyDayStart(now, 'UTC', 18).toISOString()).toBe('2026-01-15T18:00:00.000Z');
+    expect(studyDayEnd(now, 'UTC', 18).toISOString()).toBe('2026-01-16T18:00:00.000Z');
+  });
+
+  // Every half hour around both clock changes, every possible start hour.
+  it.each([
+    ['America/New_York', '2026-03-08', '2026-11-01'],
+    ['America/Los_Angeles', '2026-03-08', '2026-11-01'],
+    ['America/St_Johns', '2026-03-08', '2026-11-01'], // UTC-3:30
+    ['Europe/London', '2026-03-29', '2026-10-25'],
+    ['Europe/Berlin', '2026-03-29', '2026-10-25'],
+    ['Australia/Sydney', '2026-10-04', '2026-04-05'],
+    ['Australia/Lord_Howe', '2026-10-04', '2026-04-05'], // changes by 30 minutes
+  ])(
+    'contains now, without gaps between days, around the changes in %s',
+    (zone, ...changes) => {
+      for (const date of changes) {
+        const from = Date.parse(`${date}T00:00:00Z`) - 12 * 3_600_000;
+        for (let hour = 0; hour < 24; hour++) {
+          for (let t = from; t < from + 48 * 3_600_000; t += 30 * 60_000) {
+            const start = studyDayStart(new Date(t), zone, hour).getTime();
+            const end = studyDayEnd(new Date(t), zone, hour).getTime();
+            const at = `${zone} ${hour}:00 ${new Date(t).toISOString()}`;
+            if (!(start <= t && t < end)) expect.fail(`${at} is outside its study day`);
+            const hours = (end - start) / 3_600_000;
+            if (hours < 23 || hours > 25) expect.fail(`${at}: day of ${hours} h`);
+            if (studyDayStart(new Date(end), zone, hour).getTime() !== end)
+              expect.fail(`${at}: the next day does not start at the end`);
+          }
+        }
+      }
+    },
+    60_000,
+  );
+
   it('works in UTC and falls back to UTC for an invalid zone', () => {
     const now = new Date('2026-01-15T10:00:00Z');
     expect(studyDayStart(now, 'UTC', 0).toISOString()).toBe('2026-01-15T00:00:00.000Z');
