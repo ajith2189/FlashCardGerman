@@ -71,7 +71,7 @@ test('owner imports a CSV file after correcting the mapping, then exports it', a
   await page.getByLabel('Deck', { exact: true }).selectOption({ label: 'New deck…' });
   await page.getByLabel('Name of the new deck').fill(`Imported ${id}`);
   await page.getByRole('button', { name: 'Import 2 notes' }).click();
-  await expect(page.getByText('2 notes imported.')).toBeVisible();
+  await expect(page.getByText('2 notes imported.', { exact: true })).toBeVisible();
 
   await page.getByLabel('What to export').selectOption({ label: `Imported ${id}` });
   const download = page.waitForEvent('download');
@@ -118,8 +118,8 @@ test('owner imports an Anki package with a picture and is told about recordings'
   await page.getByLabel('Deck', { exact: true }).selectOption({ label: 'New deck…' });
   await page.getByLabel(/Also import my Anki review history \(1 review\)/).check();
   await page.getByRole('button', { name: 'Import 1 note' }).click();
-  await expect(page.getByText('1 note imported.')).toBeVisible();
-  await expect(page.getByText('1 picture, 1 review')).toBeVisible();
+  await expect(page.getByText('1 note imported.', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 picture, 1 review', { exact: true })).toBeVisible();
 
   // A damaged file is reported and nothing breaks.
   await page.getByRole('button', { name: 'Close' }).click();

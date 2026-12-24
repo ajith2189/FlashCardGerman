@@ -19,7 +19,11 @@ export function Announcer() {
     const listener: Listener = (next) => {
       setText(''); // the same words twice are two messages
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setText(next), 100);
+      timer = window.setTimeout(() => {
+        setText(next);
+        // Old news must not be found again when somebody reads through the page.
+        timer = window.setTimeout(() => setText(''), 5000);
+      }, 100);
     };
     listeners.add(listener);
     return () => {

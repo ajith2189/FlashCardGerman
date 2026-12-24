@@ -23,7 +23,10 @@ export function Alert({
   };
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (tone === 'success') announce(box.current?.textContent ?? '');
+    if (tone === 'success') {
+      // innerText keeps the lines apart, so that two sentences are not read as one word.
+      announce(box.current?.innerText ?? box.current?.textContent ?? '');
+    }
   }, [tone]);
   return (
     <div

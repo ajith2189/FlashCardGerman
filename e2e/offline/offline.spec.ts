@@ -204,7 +204,16 @@ test('reviews offline, survives reloads, syncs on reconnect without duplicates',
   await expect(page.getByTestId('offline-status').getByText(/waiting|Offline/)).toHaveCount(0, {
     timeout: 20_000,
   });
-  expect(server.requests.filter((r) => r === 'POST /api/sync/push').length).toBeGreaterThan(1);
+  // Waiting answers are not announced while online, so the uploads themselves show when it is done.
+  await expect
+    .poll(() => server.requests.filter((r) => r === 'POST /api/sync/push').length, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(1);
+  await page.goto(`${server.url}/settings/offline`);
+  await expect(page.locator('dl', { hasText: 'Answers waiting to sync' })).toContainText(
+    'Answers waiting to sync0',
+  );
 
   const logs = await sql(
     `select card_id, kind, rating, client_review_id from review_log where card_id = any($1::uuid[]) order by reviewed_at`,

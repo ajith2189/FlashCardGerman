@@ -279,3 +279,16 @@ _Added 2026-12-13, after Phase 1. Accepted by the owner._
 - **Rest days are derived, not stored.** With the setting on, the first missed day of an ISO week does not end a streak and does not count.
 - **Weekly report:** same functions as the statistics page, exactly one suggestion by written rules, no AI.
 - **Logs contain no user values.** Failed queries are logged with statement, code and stack only.
+
+## ADR-023: Hardening after the reviews (2026-12-24)
+
+**Status:** accepted. Two read-only reviews (security, accessibility) looked at the finished Wave 4.
+
+1. **AI limits count what costs money.** Requests in flight are reserved before the count, and an answer that the app cannot use counts too. An outage or a wrong key does not. A provider that was never set up starts with 100 answers per person and day; an administrator can change that or remove the limit. The reservation lives in the memory of the one API process.
+2. **Every pattern that runs over user text must be linear.** One regular expression in the reader could stop the server for everybody. `test/boosters/reader/text.test.ts` measures 20,000 characters of the worst inputs.
+3. **Uploads are limited before the body is read:** 20 per person in 15 minutes, two at a time for the whole server, no compressed request bodies, five analysed files waiting per person.
+4. **Failed sign-ins are also counted per account** (40 in 15 minutes). Somebody could lock a friend out for that time on purpose. For a private app this is the smaller evil.
+5. **An ended session removes the words from the device.** Only answers that were not sent yet stay. A sign-out that the server refuses is delivered before the session can be used again.
+6. **No password reset by e-mail.** The app sends no e-mail. `cli/reset-password.ts` sets a random password and ends all sessions; it needs access to the server.
+7. **Success messages are read out from one permanent region** (`lib/announce.tsx`), because screen readers often skip a region that appears together with its text.
+8. **Single-key shortcuts and automatic advance can be switched off** (WCAG 2.1.4 and 2.2.1).
