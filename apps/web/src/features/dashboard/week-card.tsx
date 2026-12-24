@@ -26,7 +26,7 @@ export function WeekCard({ stats }: { stats: StatsDetails }) {
           </h2>
           <p className="text-2xl font-semibold">{plural(summary.streakDays, 'day')}</p>
         </div>
-        <ol aria-label="This week" className="flex flex-wrap gap-1.5 sm:gap-3">
+        <ol aria-label="This week" className="grid grid-cols-7 gap-1 sm:gap-3">
           {Array.from({ length: 7 }, (_, i) => {
             const date = addDays(monday, i);
             const n = reviews.get(date) ?? 0;
@@ -49,7 +49,7 @@ export function WeekCard({ stats }: { stats: StatsDetails }) {
                 <span
                   aria-hidden
                   className={cn(
-                    'mt-1 flex size-9 items-center justify-center rounded-full text-sm font-semibold',
+                    'mx-auto mt-1 flex size-8 items-center justify-center rounded-full text-sm font-semibold sm:size-9',
                     n > 0
                       ? 'bg-accent text-accent-contrast'
                       : rested

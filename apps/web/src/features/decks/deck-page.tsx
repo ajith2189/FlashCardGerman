@@ -6,6 +6,7 @@ import { Alert, Card, PageHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { SelectField, TextField } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { announce } from '@/lib/announce';
 import { useDeck, useDeckMutations, useDecks, useNoteMutations, useNotes } from '@/lib/decks';
 import type { NoteFilters } from '@/lib/decks';
@@ -179,6 +180,16 @@ export function DeckPage() {
   const [filters, setFilters] = useState<NoteFilters>({ sort: 'recent', page: 1 });
   const notes = useNotes({ ...filters, deckId: id });
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Filters that are folded away on a phone must not hide words silently.
+  const activeFilters = [
+    filters.tag,
+    filters.wordType,
+    filters.cefr,
+    filters.category,
+    filters.state,
+    filters.difficulty,
+  ].filter(Boolean).length;
+  const [moreFilters, setMoreFilters] = useState(false);
   const [editing, setEditing] = useState<Note | undefined>();
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -238,53 +249,65 @@ export function DeckPage() {
           placeholder="German or English"
           className="lg:col-span-2"
         />
-        <TextField label="Tag" value={filters.tag ?? ''} onChange={setFilter('tag')} />
-        <SelectField label="Type" value={filters.wordType ?? ''} onChange={setFilter('wordType')}>
-          <option value="">All</option>
-          {WORD_TYPES.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </SelectField>
-        <SelectField label="Level" value={filters.cefr ?? ''} onChange={setFilter('cefr')}>
-          <option value="">All</option>
-          {CEFR_LEVELS.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Category"
-          value={filters.category ?? ''}
-          onChange={setFilter('category')}
+        <Button
+          variant="secondary"
+          className="sm:hidden"
+          aria-expanded={moreFilters}
+          aria-controls="more-filters"
+          onClick={() => setMoreFilters((v) => !v)}
         >
-          <option value="">All</option>
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </SelectField>
-        <SelectField label="Status" value={filters.state ?? ''} onChange={setFilter('state')}>
-          <option value="">All</option>
-          <option value="new">New</option>
-          <option value="learning">Learning</option>
-          <option value="review">Review</option>
-          <option value="due">Due now</option>
-          <option value="suspended">Suspended</option>
-          <option value="leech">Leeches</option>
-        </SelectField>
-        <SelectField
-          label="Difficulty"
-          value={filters.difficulty ?? ''}
-          onChange={setFilter('difficulty')}
-        >
-          <option value="">All</option>
-          <option value="unrated">Not studied</option>
-          <option value="easy">Easy</option>
-          <option value="medium">Medium</option>
-          <option value="hard">Hard</option>
-        </SelectField>
-        <SelectField label="Sort" value={filters.sort ?? 'recent'} onChange={setFilter('sort')}>
-          <option value="recent">Recently changed</option>
-          <option value="alpha">A–Z</option>
-        </SelectField>
+          {moreFilters ? 'Fewer filters' : 'More filters'}
+          {activeFilters > 0 && ` (${activeFilters} active)`}
+        </Button>
+        <div id="more-filters" className={cn('gap-3 sm:contents', moreFilters ? 'grid' : 'hidden')}>
+          <TextField label="Tag" value={filters.tag ?? ''} onChange={setFilter('tag')} />
+          <SelectField label="Type" value={filters.wordType ?? ''} onChange={setFilter('wordType')}>
+            <option value="">All</option>
+            {WORD_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </SelectField>
+          <SelectField label="Level" value={filters.cefr ?? ''} onChange={setFilter('cefr')}>
+            <option value="">All</option>
+            {CEFR_LEVELS.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Category"
+            value={filters.category ?? ''}
+            onChange={setFilter('category')}
+          >
+            <option value="">All</option>
+            {CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </SelectField>
+          <SelectField label="Status" value={filters.state ?? ''} onChange={setFilter('state')}>
+            <option value="">All</option>
+            <option value="new">New</option>
+            <option value="learning">Learning</option>
+            <option value="review">Review</option>
+            <option value="due">Due now</option>
+            <option value="suspended">Suspended</option>
+            <option value="leech">Leeches</option>
+          </SelectField>
+          <SelectField
+            label="Difficulty"
+            value={filters.difficulty ?? ''}
+            onChange={setFilter('difficulty')}
+          >
+            <option value="">All</option>
+            <option value="unrated">Not studied</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </SelectField>
+          <SelectField label="Sort" value={filters.sort ?? 'recent'} onChange={setFilter('sort')}>
+            <option value="recent">Recently changed</option>
+            <option value="alpha">A–Z</option>
+          </SelectField>
+        </div>
       </Card>
 
       {notes.isError && <Alert tone="danger">Could not load the notes.</Alert>}

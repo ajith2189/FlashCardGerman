@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { PageHeader } from '@/components/ui/card';
 import { useMe } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -19,10 +20,24 @@ export function SettingsPage() {
         ]
       : []),
   ];
+  // On a phone the row scrolls: bring the open section into view, without moving the page itself.
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const row = nav.current;
+    const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !open) return;
+    const [r, o] = [row.getBoundingClientRect(), open.getBoundingClientRect()];
+    row.scrollLeft += o.left - r.left - (r.width - o.width) / 2;
+  }, [pathname, tabs.length]);
   return (
     <div>
       <PageHeader title="Settings" />
-      <nav aria-label="Settings sections" className="-mx-1 mb-6 flex gap-2 overflow-x-auto p-1">
+      <nav
+        ref={nav}
+        aria-label="Settings sections"
+        className="-mx-1 mb-6 flex gap-2 overflow-x-auto p-1 sm:flex-wrap"
+      >
         {tabs.map((t) => (
           <NavLink
             key={t.to}

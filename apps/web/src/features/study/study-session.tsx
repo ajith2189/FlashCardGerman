@@ -290,7 +290,7 @@ export function StudySession({
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center gap-3">
         <progress
-          className="h-2 flex-1 overflow-hidden rounded-full accent-[var(--accent)]"
+          className="h-2 min-w-0 flex-1"
           value={done}
           max={state.total}
           aria-label="Session progress"
