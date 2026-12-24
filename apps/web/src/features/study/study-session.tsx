@@ -1,14 +1,26 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Link } from 'react-router';
 import type { Rating, StudyCard, UserSettings } from '@gvs/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 import type { ReviewSender } from '@/lib/study/review-sender';
 import { initSession, ratingCounts, sessionReducer } from '@/lib/study/session';
 import { previewRatingForDrag, ratingForSwipe } from '@/lib/study/swipe';
+import { checkTyped, expectedAnswer, suggestedRating, type TypingResult } from '@/lib/study/typing';
+import { sendTypingResult } from '@/lib/study/typing-results';
 import { uuidv7 } from '@/lib/study/uuidv7';
 import { CardBack, CardFront, CardSurface } from './flash-card';
 import { RatingBar } from './rating-bar';
+import { TypingForm, TypingVerdict, verdictText } from './typing';
 import { useSwipe } from './use-swipe';
 
 const ratingLabel: Record<Rating, string> = {
@@ -29,11 +41,14 @@ export function StudySession({
   cards,
   settings,
   sender,
+  userId = null,
   onMore,
 }: {
   cards: StudyCard[];
   settings: UserSettings;
   sender: ReviewSender;
+  /** Whose own recordings may be kept on this device. */
+  userId?: string | null;
   /** Fetch a fresh queue (cards that came due while studying). */
   onMore: () => void;
 }) {
@@ -47,10 +62,20 @@ export function StudySession({
   const showButton = useRef<HTMLButtonElement>(null);
   const now = useMemo(() => new Date(), [current?.cardId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const expected = settings.typingMode && current ? expectedAnswer(current) : null;
+  const typing = expected !== null;
+  const [typed, setTyped] = useState<{
+    cardId: string;
+    draft: string;
+    result: TypingResult | null;
+  } | null>(null);
+  const answer = typed?.cardId === current?.cardId ? typed : null;
+
   useEffect(() => {
     shownAt.current = Date.now();
-    showButton.current?.focus();
-  }, [current?.cardId]);
+    // When the answer is typed, the field takes the focus itself.
+    if (!typing) showButton.current?.focus();
+  }, [current?.cardId, typing]);
 
   const reveal = useCallback(() => {
     if (!current || state.revealed || state.viewingPrevious) return;
@@ -88,9 +113,24 @@ export function StudySession({
     [current, sender, state.revealed, state.viewingPrevious],
   );
 
+  const checkAnswer = () => {
+    if (!current || !expected || !answer || state.revealed) return;
+    const result = checkTyped(answer.draft, expected, settings.typingAcceptAscii);
+    if (!result.typed) return;
+    setTyped({ ...answer, result });
+    sendTypingResult({
+      noteId: current.noteId,
+      correct: result.verdict === 'correct',
+      answer: answer.draft.trim(),
+      durationMs: Date.now() - shownAt.current,
+    });
+    reveal();
+  };
+
   const undo = useCallback(() => {
     if (!last) return;
     rated.current = null;
+    setTyped(null);
     dispatch({ type: 'undo' });
     void sender.send({
       type: 'undo',
@@ -123,8 +163,10 @@ export function StudySession({
         e.preventDefault();
         reveal();
       } else if (['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault(); // the next card may focus its field, which must not get this key
         rate((['again', 'hard', 'good', 'easy'] as const)[Number(e.key) - 1]!);
       } else if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
         undo();
       } else if (e.key === 'ArrowLeft') {
         if (state.viewingPrevious) return;
@@ -260,17 +302,18 @@ export function StudySession({
         aria-label={showBack ? 'Answer side of the card' : 'Question side of the card'}
         role="group"
         onClick={() => {
-          if (!swipe.wasDragged()) reveal();
+          if (swipe.wasDragged()) return;
+          // While an answer is typed, a tap next to the field must not give it away.
+          if (expected && !showBack) document.getElementById('typed-answer')?.focus();
+          else reveal();
         }}
         {...swipe.handlers}
       >
         {showBack ? (
-          <CardBack
-            card={shown}
-            showImages={settings.showImages}
-            colored={colored}
-            audioRate={settings.audioRate}
-          />
+          <div className="space-y-4">
+            {!state.viewingPrevious && answer?.result && <TypingVerdict result={answer.result} />}
+            <CardBack key={shown.cardId} card={shown} settings={settings} userId={userId} />
+          </div>
         ) : (
           <CardFront
             key={shown.cardId}
@@ -279,6 +322,7 @@ export function StudySession({
             showImages={settings.showImages}
             colored={colored}
             audioRate={settings.audioRate}
+            typing={typing}
           />
         )}
       </CardSurface>
@@ -297,25 +341,55 @@ export function StudySession({
         </div>
       ) : state.revealed ? (
         <>
-          <RatingBar card={current} now={now} onRate={rate} />
+          <RatingBar
+            card={current}
+            now={now}
+            suggested={answer?.result ? suggestedRating[answer.result.verdict] : null}
+            onRate={rate}
+          />
           <p className="text-center text-xs text-muted">
             Swipe left = {ratingLabel[settings.swipeLeft]}, right ={' '}
             {ratingLabel[settings.swipeRight]}. Keys 1 to 4 rate, Z undoes.
           </p>
         </>
       ) : (
-        <button
-          ref={showButton}
-          type="button"
-          onClick={reveal}
-          aria-keyshortcuts="Space"
-          className="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-accent px-6 text-base font-medium text-accent-contrast shadow-sm transition-colors select-none hover:bg-accent-hover"
-        >
-          Show answer
-        </button>
+        <>
+          {expected && (
+            <TypingForm
+              key={current.cardId}
+              label={current.cloze ? 'Type the missing word' : 'Type the German word'}
+              hint={
+                current.cloze && current.cloze.gaps.length > 1
+                  ? 'Several gaps: type the parts one after the other, with a space.'
+                  : expected.article
+                    ? 'With its article: der, die or das.'
+                    : undefined
+              }
+              value={answer?.draft ?? ''}
+              onChange={(draft) => setTyped({ cardId: current.cardId, draft, result: null })}
+              onCheck={checkAnswer}
+            />
+          )}
+          <button
+            ref={showButton}
+            type="button"
+            onClick={reveal}
+            aria-keyshortcuts="Space"
+            className={cn(
+              'inline-flex min-h-14 w-full items-center justify-center rounded-xl px-6 text-base font-medium transition-colors select-none',
+              expected
+                ? 'border border-border bg-surface hover:bg-surface-muted'
+                : 'bg-accent text-accent-contrast shadow-sm hover:bg-accent-hover',
+            )}
+          >
+            Show answer
+          </button>
+        </>
       )}
       <p className="sr-only" aria-live="polite">
-        {state.revealed && !state.viewingPrevious ? 'Answer shown. Rate your answer.' : ''}
+        {state.revealed && !state.viewingPrevious
+          ? `${answer?.result ? `${verdictText(answer.result)}. ` : ''}Answer shown. Rate your answer.`
+          : ''}
       </p>
     </div>
   );
