@@ -329,7 +329,10 @@ describe('reader page', () => {
     await userEvent.click(save);
     await screen.findByText(/Saved/);
     expect(sent('/api/generation/commit')[0]!.body).toMatchObject({
-      fieldMeta: { article: { source: 'ai' }, 'examples.0.english': { source: 'ai' } },
+      fieldMeta: {
+        article: { source: 'user', reference: 'Checked by you; suggested by: ai' },
+        'examples.0.english': { source: 'ai' },
+      },
     });
     expect(wordButton(text, 'Quarkx')).toHaveAccessibleDescription('in your decks');
 

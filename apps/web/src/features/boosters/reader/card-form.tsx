@@ -165,7 +165,11 @@ export function CardForm({
     const fieldMeta: Record<string, unknown> = {};
     for (const [f, meta] of Object.entries(draft.fields))
       if (applies(f) && !f.startsWith('examples.') && f !== 'category')
-        fieldMeta[f] = changed.has(f as Field) ? BY_USER : meta;
+        fieldMeta[f] = changed.has(f as Field)
+          ? BY_USER
+          : confirmed.has(f)
+            ? { ...BY_USER, reference: `Checked by you; suggested by: ${meta.source}` } // as on the Add page
+            : meta;
     for (const f of changed) if (applies(f) && v[f].trim()) fieldMeta[f] = BY_USER;
     if (useSentence) {
       fieldMeta['examples.0'] = BY_USER;
