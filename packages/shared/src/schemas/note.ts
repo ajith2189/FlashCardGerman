@@ -135,6 +135,39 @@ export const updateNoteSchema = z
   .strict();
 export type UpdateNoteInput = z.infer<typeof updateNoteSchema>;
 
+/** A personal memory hook (mnemonic). An AI suggestion stays labelled as AI until the user edits it. */
+export const memoryHookSchema = z.object({
+  text: text(500),
+  source: z.enum(['ai', 'user']),
+});
+export type MemoryHook = z.infer<typeof memoryHookSchema>;
+
+/**
+ * Snapshot of the sentence behind a cloze card, stored on the card, so editing or removing the example later does
+ * not break it. `gaps` are UTF-16 offsets into `text`, ascending and not overlapping (two for a separated verb).
+ */
+export const clozeSchema = z
+  .object({
+    text: text(500),
+    english: text(500),
+    gaps: z
+      .array(z.object({ start: z.number().int().min(0), end: z.number().int().min(1) }))
+      .min(1)
+      .max(3),
+    source: z.enum(['tatoeba', 'ai', 'user', 'import']),
+    sourceId: z.string().nullable(),
+    author: z.string().nullable(),
+    licence: z.string().nullable(),
+  })
+  .refine(
+    (c) =>
+      c.gaps.every(
+        (g, i) => g.start < g.end && g.end <= c.text.length && g.start >= (c.gaps[i - 1]?.end ?? 0),
+      ),
+    { path: ['gaps'], message: 'The gaps do not fit the sentence.' },
+  );
+export type Cloze = z.infer<typeof clozeSchema>;
+
 export const cardSummarySchema = z.object({
   id: z.string(),
   direction: z.enum(CARD_DIRECTIONS),
@@ -142,6 +175,8 @@ export const cardSummarySchema = z.object({
   due: z.string(),
   suspended: z.boolean(),
   isLeech: z.boolean(),
+  /** Set for `direction: 'cloze'` only. */
+  cloze: clozeSchema.nullable().default(null),
 });
 export type CardSummary = z.infer<typeof cardSummarySchema>;
 
@@ -158,6 +193,8 @@ export const noteSchema = z.object({
   infinitive: z.string().nullable(),
   grammar: z.record(z.string(), z.unknown()),
   usageNotes: z.string().nullable(),
+  /** Personal: always null in read-only shared views. */
+  memoryHook: memoryHookSchema.nullable().default(null),
   cefrLevel: cefrSchema.nullable(),
   cefrEstimated: z.boolean(),
   category: z.string().nullable(),

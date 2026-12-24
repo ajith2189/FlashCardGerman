@@ -19,6 +19,8 @@ function makeCard(
     deckId: 'd1',
     direction: direction ?? 'en_to_de',
     memory: {} as never,
+    isLeech: false,
+    cloze: null,
     note: {
       german: 'Brot',
       english: 'bread',
@@ -28,6 +30,8 @@ function makeCard(
       wordType: 'noun',
       cefrLevel: 'A1',
       usageNotes: 'Everyday word.',
+      memoryHook: null,
+      grammar: {},
       audioAssetId: null,
       imageAssetId: null,
       imageUrl: null,

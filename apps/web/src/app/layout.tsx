@@ -10,6 +10,7 @@ const nav = [
   { to: '/', label: 'Home', icon: '⌂', end: true },
   { to: '/decks', label: 'Decks', icon: '▤' },
   { to: '/study', label: 'Study', icon: '◉' },
+  { to: '/practice', label: 'Practice', icon: '✎' },
   { to: '/add', label: 'Add', icon: '+' },
   { to: '/stats', label: 'Stats', icon: '▥' },
   { to: '/settings', label: 'Settings', icon: '⚙' },
@@ -74,7 +75,7 @@ export function AppLayout() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-border bg-surface/95 backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-7 border-t border-border bg-surface/95 backdrop-blur lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {nav.map((item) => (
@@ -84,7 +85,7 @@ export function AppLayout() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium',
+                'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium sm:text-xs',
                 isActive ? 'text-accent' : 'text-muted',
               )
             }

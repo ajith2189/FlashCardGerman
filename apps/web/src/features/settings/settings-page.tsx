@@ -7,6 +7,7 @@ export function SettingsPage() {
   const me = useMe();
   const tabs = [
     { to: '/settings', label: 'Study & display', end: true },
+    { to: '/settings/boosters', label: 'Learning tools' },
     { to: '/settings/account', label: 'Account & security' },
     { to: '/settings/offline', label: 'Offline' },
     { to: '/settings/data', label: 'Import & export' },

@@ -13,6 +13,11 @@ describe('user settings', () => {
     expect(defaultUserSettings.dayStartHour).toBe(4);
   });
 
+  it('a partial update contains only the given fields (defaults must not overwrite saved settings)', () => {
+    expect(updateUserSettingsSchema.parse({ theme: 'dark' })).toEqual({ theme: 'dark' });
+    expect(updateUserSettingsSchema.parse({})).toEqual({});
+  });
+
   it('rejects out-of-range retention', () => {
     expect(updateUserSettingsSchema.safeParse({ desiredRetention: 1.2 }).success).toBe(false);
   });

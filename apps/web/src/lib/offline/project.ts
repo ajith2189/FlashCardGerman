@@ -128,6 +128,9 @@ function studyNote(n: OfflineNote, stored: (id: string) => boolean): StudyCard['
     wordType: n.wordType,
     cefrLevel: n.cefrLevel,
     usageNotes: n.usageNotes,
+    // Rows stored by an earlier version of the app lack the newer fields.
+    memoryHook: n.memoryHook ?? null,
+    grammar: n.grammar ?? {},
     audioAssetId: n.audioAssetId,
     imageAssetId: n.imageAssetId,
     imageUrl: n.imageAssetId && stored(n.imageAssetId) ? mediaPath(n.imageAssetId) : null,
@@ -217,6 +220,8 @@ export function buildOfflineQueue(
       deckId: note.deckId,
       direction: card.direction,
       memory,
+      isLeech: card.isLeech,
+      cloze: card.cloze ?? null,
       note: studyNote(note, (id) => isStored(files.get(id))),
       preview: scheduler.previewDue(memory, now),
     })),

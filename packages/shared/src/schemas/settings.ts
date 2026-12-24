@@ -20,10 +20,37 @@ export const userSettingsSchema = z.object({
   audioRate: z.number().min(0.5).max(1.5).default(1),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   reminders: z.boolean().default(false),
+  /* Learning boosters (Phase 9). Each one can be switched off; see BOOSTER_SETTINGS in schemas/boosters.ts. */
+  articleTrainer: z.boolean().default(true),
+  /** Type the German answer on English → German cards instead of only revealing it. */
+  typingMode: z.boolean().default(false),
+  /** Accept ae/oe/ue/ss for ä/ö/ü/ß when an answer is typed. */
+  typingAcceptAscii: z.boolean().default(true),
+  clozeCards: z.boolean().default(true),
+  textReader: z.boolean().default(true),
+  leechRescue: z.boolean().default(true),
+  shadowing: z.boolean().default(true),
+  wordFamilies: z.boolean().default(true),
+  separableHighlight: z.boolean().default(true),
+  confusablePairs: z.boolean().default(true),
+  listeningDrill: z.boolean().default(true),
+  weeklyReport: z.boolean().default(true),
+  /** One rest day per week does not break the streak. */
+  streakRestDay: z.boolean().default(false),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
 export const defaultUserSettings: UserSettings = userSettingsSchema.parse({});
 
-export const updateUserSettingsSchema = userSettingsSchema.partial();
+type SettingsShape = typeof userSettingsSchema.shape;
+type WithoutDefaults = {
+  [K in keyof SettingsShape]: z.ZodOptional<ReturnType<SettingsShape[K]['unwrap']>>;
+};
+
+/** Without the defaults: `.partial()` alone would fill in every missing key and reset the saved settings. */
+export const updateUserSettingsSchema = z.object(
+  Object.fromEntries(
+    Object.entries(userSettingsSchema.shape).map(([key, s]) => [key, s.unwrap().optional()]),
+  ) as WithoutDefaults,
+);
 export type UpdateUserSettingsInput = z.infer<typeof updateUserSettingsSchema>;

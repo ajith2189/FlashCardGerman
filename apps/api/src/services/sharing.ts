@@ -290,7 +290,12 @@ export function createSharingService(db: Db, decks: DeckService, notes: NoteServ
         .from(noteExample)
         .where(inArray(noteExample.noteId, srcIds));
       const cards = await db
-        .select({ noteId: card.noteId, direction: card.direction, variant: card.variant })
+        .select({
+          noteId: card.noteId,
+          direction: card.direction,
+          variant: card.variant,
+          cloze: card.cloze,
+        })
         .from(card)
         .where(and(inArray(card.noteId, srcIds), isNull(card.deletedAt)));
 
@@ -361,6 +366,7 @@ export function createSharingService(db: Db, decks: DeckService, notes: NoteServ
           ownerId: userId,
           direction: c.direction,
           variant: c.variant,
+          cloze: c.cloze,
         }));
         for (const part of chunk(cardRows, 500)) await tx.insert(card).values(part);
       });

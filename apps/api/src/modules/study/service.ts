@@ -23,6 +23,7 @@ import {
 import type { Db } from '../../db/client.js';
 import { card, deck, mediaAsset, note, noteExample, reviewLog } from '../../db/schema.js';
 import { HttpError, badRequest, notFound } from '../../lib/errors.js';
+import { toMemoryHook } from '../../services/notes.js';
 
 type CardRow = typeof card.$inferSelect;
 type NoteRow = typeof note.$inferSelect;
@@ -91,6 +92,8 @@ export function toStudyCard(
     deckId: n.deckId,
     direction: row.direction,
     memory,
+    isLeech: row.isLeech,
+    cloze: row.cloze,
     note: {
       german: n.german,
       english: n.english,
@@ -100,6 +103,8 @@ export function toStudyCard(
       wordType: n.wordType,
       cefrLevel: n.cefrLevel,
       usageNotes: n.usageNotes,
+      memoryHook: toMemoryHook(n),
+      grammar: n.grammar,
       audioAssetId: n.audioAssetId,
       imageAssetId: n.imageAssetId,
       imageUrl: n.imageAssetId ? (imageUrls.get(n.imageAssetId) ?? null) : null,

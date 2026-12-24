@@ -6,7 +6,13 @@
 import { z } from 'zod';
 import { CARD_DIRECTIONS, CARD_STATES } from '../constants.js';
 import { ratingSchema } from './common.js';
-import { articleSchema, cefrSchema, wordTypeSchema } from './note.js';
+import {
+  articleSchema,
+  cefrSchema,
+  clozeSchema,
+  memoryHookSchema,
+  wordTypeSchema,
+} from './note.js';
 
 /** FSRS memory state of one card, as stored in `card` and exchanged with the client. */
 export const cardMemorySchema = z.object({
@@ -29,6 +35,9 @@ export const studyCardSchema = z.object({
   deckId: z.string(),
   direction: z.enum(CARD_DIRECTIONS),
   memory: cardMemorySchema,
+  isLeech: z.boolean().default(false),
+  /** Set for `direction: 'cloze'` only. */
+  cloze: clozeSchema.nullable().default(null),
   note: z.object({
     german: z.string(),
     english: z.string(),
@@ -38,6 +47,9 @@ export const studyCardSchema = z.object({
     wordType: wordTypeSchema,
     cefrLevel: cefrSchema.nullable(),
     usageNotes: z.string().nullable(),
+    memoryHook: memoryHookSchema.nullable().default(null),
+    /** As in the note: principalParts, separable, auxiliary, ... (dictionary data only). */
+    grammar: z.record(z.string(), z.unknown()).default({}),
     audioAssetId: z.string().nullable(),
     imageAssetId: z.string().nullable(),
     /** Hotlink URL of the image (never cached on our side). */

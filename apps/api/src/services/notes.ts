@@ -34,7 +34,18 @@ const textArray = (values: string[]) =>
     sql`, `,
   )}]::text[]`;
 
-export function toNoteDto(row: NoteRow, examples: ExampleRow[], cards?: CardRow[]): Note {
+export const toMemoryHook = (row: Pick<NoteRow, 'memoryHook' | 'memoryHookSource'>) =>
+  row.memoryHook && row.memoryHookSource
+    ? { text: row.memoryHook, source: row.memoryHookSource }
+    : null;
+
+/** `shared`: the note is shown to somebody else, so personal content is left out. */
+export function toNoteDto(
+  row: NoteRow,
+  examples: ExampleRow[],
+  cards?: CardRow[],
+  { shared = false } = {},
+): Note {
   return {
     id: row.id,
     deckId: row.deckId,
@@ -48,6 +59,7 @@ export function toNoteDto(row: NoteRow, examples: ExampleRow[], cards?: CardRow[
     infinitive: row.infinitive,
     grammar: row.grammar,
     usageNotes: row.usageNotes,
+    memoryHook: shared ? null : toMemoryHook(row),
     cefrLevel: row.cefrLevel,
     cefrEstimated: row.cefrEstimated,
     category: row.category,
@@ -77,6 +89,7 @@ export function toNoteDto(row: NoteRow, examples: ExampleRow[], cards?: CardRow[
         due: c.due.toISOString(),
         suspended: c.suspended,
         isLeech: c.isLeech,
+        cloze: c.cloze,
       })),
     }),
     version: row.version,
@@ -111,6 +124,7 @@ export function createNoteService(db: Db) {
         r,
         examples.filter((e) => e.noteId === r.id),
         cards?.filter((c) => c.noteId === r.id),
+        { shared: !includeProgress },
       ),
     );
   }
@@ -341,7 +355,15 @@ export function createNoteService(db: Db) {
           })
           .where(and(eq(note.id, id), eq(note.ownerId, ownerId)));
         if (patch.examples !== undefined) {
-          await tx.delete(noteExample).where(eq(noteExample.noteId, id));
+          // A recording belongs to exactly its sentence, so it survives as long as the sentence is unchanged.
+          const audio = new Map(
+            (
+              await tx
+                .delete(noteExample)
+                .where(eq(noteExample.noteId, id))
+                .returning({ german: noteExample.german, audioAssetId: noteExample.audioAssetId })
+            ).map((e) => [e.german, e.audioAssetId]),
+          );
           if (patch.examples.length > 0) {
             await tx.insert(noteExample).values(
               patch.examples.map((e, i) => ({
@@ -352,6 +374,7 @@ export function createNoteService(db: Db) {
                 sourceId: e.sourceId ?? null,
                 author: e.author ?? null,
                 licence: e.licence ?? null,
+                audioAssetId: audio.get(e.german) ?? null,
                 position: i,
               })),
             );

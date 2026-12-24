@@ -156,6 +156,7 @@ export async function pull(
           direction: c.direction,
           suspended: c.suspended,
           isLeech: c.isLeech,
+          cloze: c.cloze,
           variant: c.variant,
           version: c.version,
           updatedAt: c.updatedAt.toISOString(),

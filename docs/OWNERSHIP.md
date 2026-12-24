@@ -127,3 +127,34 @@ Contracts added before Wave 3 so the streams need no shared-file changes:
 - **imports:** `GET /api/imports`, `GET /api/imports/:id/rows`, `GET /api/imports/:id/report`, `PUT /api/imports/:id/mapping`, `DELETE /api/imports/:id`, `GET /api/imports/media/:assetId`, `GET /api/exports/json`, `GET /api/exports/backup`.
 
 Corrections for later waves: Postgres answers at host `postgres` (not `localhost`) in the dev container, and every worker keeps its temporary files in its own subfolder of the scratchpad.
+
+## 8. Wave 4: learning boosters (2026-12-24, main agent)
+
+Four streams, two at a time: `practice` and `cards` first, then `reader` and `insights`. §1 (shared files) and §5 (ground rules) apply unchanged, except where a row below grants a folder.
+
+| Stream / worker | Boosters (MASTER_PROMPT §15)                                                                          | Owns                                                                                                                                                                                                                                                                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `practice`      | 1 article trainer, 9 confusable pairs, 10 listening drill                                             | `apps/api/src/modules/boosters/practice/**`, `apps/web/src/features/boosters/practice/**`, `packages/shared/src/schemas/boosters/practice.ts`, `apps/web/src/features/media/**` (recordings for example sentences), `apps/api/test/boosters/practice/**`, `e2e/boosters/practice/**`                                                                               |
+| `cards`         | 2 typing mode, 3 cloze cards, 5 leech rescue, 6 shadowing, 8 separable-verb highlighting, conjugation | `apps/api/src/modules/boosters/cards/**`, `apps/web/src/features/boosters/cards/**`, `packages/shared/src/schemas/boosters/cards.ts`, `apps/web/src/features/study/**`, `apps/web/src/lib/study/**`, `apps/api/test/boosters/cards/**`, `e2e/boosters/cards/**`                                                                                                    |
+| `reader`        | 4 text reader, 7 word families and compounds                                                          | `apps/api/src/modules/boosters/reader/**`, `apps/web/src/features/boosters/reader/**`, `packages/shared/src/schemas/boosters/reader.ts`, `apps/api/test/boosters/reader/**`, `e2e/boosters/reader/**`                                                                                                                                                              |
+| `insights`      | 11 weekly report, 12 gentle streaks, real numbers on the dashboard                                    | `apps/api/src/modules/boosters/insights/**`, `apps/web/src/features/boosters/insights/**`, `packages/shared/src/schemas/boosters/insights.ts`, `apps/web/src/features/dashboard/**`, `apps/api/src/modules/stats/**`, `apps/web/src/features/stats/**`, `apps/api/test/boosters/insights/**`, `apps/api/test/stats/**`, `e2e/boosters/insights/**`, `e2e/stats/**` |
+
+Each worker also owns `docs/worklogs/<worker>.md`. Its own `packages/shared/src/schemas/boosters/<stream>.ts` is already exported from `@gvs/shared`: request and response schemas go there, never into the API module or the web app a second time.
+
+| Worker     | Branch          | Test DB             | e2e API / web port | e2e DB             |
+| ---------- | --------------- | ------------------- | ------------------ | ------------------ |
+| `practice` | `feat/practice` | `app_test_practice` | 3207 / 5287        | `app_e2e_practice` |
+| `cards`    | `feat/cards`    | `app_test_cards`    | 3208 / 5288        | `app_e2e_cards`    |
+| `reader`   | `feat/reader`   | `app_test_reader`   | 3209 / 5289        | `app_e2e_reader`   |
+| `insights` | `feat/insights` | `app_test_insights` | 3210 / 5290        | `app_e2e_insights` |
+
+### Contracts that are ready
+
+- **Settings:** one switch per booster in `userSettingsSchema` (`articleTrainer`, `typingMode`, `typingAcceptAscii`, `clozeCards`, `textReader`, `leechRescue`, `shadowing`, `wordFamilies`, `separableHighlight`, `confusablePairs`, `listeningDrill`, `weeklyReport`, `streakRestDay`), changed on `/settings/boosters` (done). A booster that is off is not offered anywhere in the UI; its data stays.
+- **Results:** `POST /api/boosters/results` (done) stores answers in `booster_result`, once per `clientResultId`, with the chosen or typed `answer` in `payload`. Boosters never write to `review_log` or change a card's schedule.
+- **Cloze:** a card with `direction: 'cloze'` carries its sentence snapshot in `card.cloze` (`clozeSchema`: text, English, gap offsets, source and licence). `variant` counts up per note. It is part of the study queue, the note DTO, the offline sync and deck copies.
+- **Memory hook:** `note.memory_hook` + `memory_hook_source` ('ai' or 'user'), in the DTOs as `memoryHook`. Personal: never shown to people a deck is shared with, not copied.
+- **Study card:** now also has `isLeech`, `cloze`, `note.memoryHook` and `note.grammar` (dictionary facts: `principalParts`, `separable`, `auxiliary`, ...). Everything a study-screen booster needs must come from there, so that it works offline.
+- **Table `confusable_pair`:** only the user's decision (contrast note, dismissed). Smaller note id first.
+- **Routes with 501 stubs:** see `apps/api/src/modules/boosters/<stream>/index.ts`. Paths are fixed; more routes under `/boosters/` may be added.
+- **Web:** `/practice/*`, `/leeches`, `/reader` render the stubs in `features/boosters/<stream>/`. `/notes/:id` is the word page; `CardNoteTools` and `ReaderNoteTools` are its slots. The practice hub links to `/leeches` and `/reader` (when their setting is on).

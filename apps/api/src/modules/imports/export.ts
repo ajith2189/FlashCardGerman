@@ -15,6 +15,7 @@ import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import type { AppContext } from '../../context.js';
 import { card, deck, mediaAsset, note, noteExample, reviewLog } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
+import { toMemoryHook } from '../../services/notes.js';
 import { guardCell } from './cells.js';
 import { createWorkspace } from './workspace.js';
 
@@ -441,6 +442,7 @@ function noteJson(n: NoteRow, examples: ExampleRow[], assets: Map<string, AssetR
     infinitive: n.infinitive,
     grammar: n.grammar,
     usageNotes: n.usageNotes,
+    memoryHook: toMemoryHook(n),
     cefrLevel: n.cefrLevel,
     cefrEstimated: n.cefrEstimated,
     category: n.category,

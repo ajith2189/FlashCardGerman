@@ -10,7 +10,12 @@ afterAll(() => ctx.close());
 describe('module stubs (contract endpoints)', () => {
   it('answers 401 without a session and 501 for a signed-in user', async () => {
     const { agent } = await ctx.createUser();
-    for (const [method, path] of [['get', '/api/boosters/article-quiz']] as const) {
+    for (const [method, path] of [
+      ['get', '/api/boosters/article-quiz'],
+      ['get', '/api/boosters/cloze'],
+      ['get', '/api/boosters/families'],
+      ['get', '/api/boosters/weekly-report'],
+    ] as const) {
       expect((await request(ctx.app)[method](path).send({})).status, `${path} anonymous`).toBe(401);
       expect((await agent[method](path).send({})).status, `${path} signed in`).toBe(501);
     }

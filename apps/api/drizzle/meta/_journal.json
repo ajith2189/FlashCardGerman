@@ -15,6 +15,13 @@
       "when": 1797200884085,
       "tag": "0001_phase2_content_and_contract_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798125953047,
+      "tag": "0002_wave4_boosters",
+      "breakpoints": true
     }
   ]
 }

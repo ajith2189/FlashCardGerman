@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { Cloze } from '@gvs/shared';
 import { user } from './accounts.js';
 import { mediaAsset } from './media.js';
 
@@ -142,6 +143,10 @@ export const note = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     usageNotes: text('usage_notes'),
+    /** Personal mnemonic (leech rescue); never shown to people a deck is shared with. */
+    memoryHook: text('memory_hook'),
+    /** 'ai' | 'user' */
+    memoryHookSource: text('memory_hook_source').$type<'ai' | 'user'>(),
     cefrLevel: cefrEnum('cefr_level'),
     /** The level was estimated (frequency band / AI), not taken from an official list. */
     cefrEstimated: boolean('cefr_estimated').notNull().default(false),
@@ -182,6 +187,10 @@ export const note = pgTable(
       'note_article_plural_nouns_only',
       sql`(${t.article} is null and ${t.plural} is null) or ${t.wordType} = 'noun'`,
     ),
+    check(
+      'note_memory_hook_source',
+      sql`(${t.memoryHook} is null) = (${t.memoryHookSource} is null) and (${t.memoryHookSource} is null or ${t.memoryHookSource} in ('ai', 'user'))`,
+    ),
     check('note_infinitive_verbs_only', sql`${t.infinitive} is null or ${t.wordType} = 'verb'`),
   ],
 );
@@ -221,6 +230,8 @@ export const card = pgTable(
     direction: cardDirectionEnum('direction').notNull().default('en_to_de'),
     /** Distinguishes several cards of one direction (e.g. cloze per example sentence). */
     variant: smallint('variant').notNull().default(0),
+    /** Sentence snapshot of a cloze card (clozeSchema). */
+    cloze: jsonb('cloze').$type<Cloze>(),
     // FSRS state (ts-fsrs 6 Card): see ADR-010.
     due: timestamp('due', { withTimezone: true }).notNull().defaultNow(),
     stability: doublePrecision('stability').notNull().default(0),
@@ -246,5 +257,6 @@ export const card = pgTable(
       .on(t.ownerId, t.suspended, t.due)
       .where(sql`${t.deletedAt} is null`),
     index('card_note_idx').on(t.noteId),
+    check('card_cloze_data', sql`(${t.direction} = 'cloze') = (${t.cloze} is not null)`),
   ],
 );

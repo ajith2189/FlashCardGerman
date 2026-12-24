@@ -18,6 +18,11 @@ import { AttributionsPage } from '@/features/attributions/attributions-page';
 import { OfflineSettings } from '@/features/offline/offline-settings';
 import { StatsPage } from '@/features/stats/stats-page';
 import { DataSettings } from '@/features/imports/data-page';
+import { NotePage } from '@/features/decks/note-page';
+import { BoosterSettings } from '@/features/settings/boosters';
+import { PracticePage } from '@/features/boosters/practice/practice-page';
+import { LeechesPage } from '@/features/boosters/cards/leeches-page';
+import { ReaderPage } from '@/features/boosters/reader/reader-page';
 import { ComingSoon } from '@/features/placeholder/coming-soon';
 
 export const router = createBrowserRouter([
@@ -47,6 +52,10 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'decks', element: <DecksPage /> },
       { path: 'decks/:id', element: <DeckPage /> },
+      { path: 'notes/:id', element: <NotePage /> },
+      { path: 'practice/*', element: <PracticePage /> },
+      { path: 'leeches', element: <LeechesPage /> },
+      { path: 'reader', element: <ReaderPage /> },
       { path: 'shared/:id', element: <SharedDeckPage /> },
       { path: 'share/:token', element: <AcceptShareLinkPage /> },
       { path: 'study/*', element: <StudyPage /> },
@@ -58,6 +67,7 @@ export const router = createBrowserRouter([
         element: <SettingsPage />,
         children: [
           { index: true, element: <PreferencesSettings /> },
+          { path: 'boosters', element: <BoosterSettings /> },
           { path: 'account', element: <AccountSettings /> },
           { path: 'offline', element: <OfflineSettings /> },
           { path: 'data', element: <DataSettings /> },

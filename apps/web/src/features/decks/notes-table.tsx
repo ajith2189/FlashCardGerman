@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { Note } from '@gvs/shared';
 import { Chip, CardStates, noteTitle } from './note-card';
 
@@ -58,6 +59,15 @@ export function NotesList({
               <CardStates note={n} />
             </span>
           </button>
+          {selectable && (
+            <Link
+              to={`/notes/${n.id}`}
+              className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm underline"
+              aria-label={`Details of ${noteTitle(n)}`}
+            >
+              Details
+            </Link>
+          )}
         </li>
       ))}
     </ul>

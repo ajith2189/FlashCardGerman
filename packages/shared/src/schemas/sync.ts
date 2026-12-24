@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { CARD_DIRECTIONS } from '../constants.js';
 import { mediaAssetSchema } from './media.js';
-import { noteSchema } from './note.js';
+import { clozeSchema, noteSchema } from './note.js';
 import { cardMemorySchema, submitReviewSchema, undoReviewSchema } from './study.js';
 
 export const syncPushSchema = z.object({
@@ -49,6 +49,7 @@ export const syncCardSchema = cardMemorySchema.extend({
   direction: z.enum(CARD_DIRECTIONS),
   suspended: z.boolean(),
   isLeech: z.boolean(),
+  cloze: clozeSchema.nullable().default(null),
   variant: z.number().int(),
   version: z.number().int(),
   updatedAt: z.string(),
