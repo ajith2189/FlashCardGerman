@@ -27,7 +27,7 @@
     "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "pg": "^8.23.1",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
